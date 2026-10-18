@@ -1,0 +1,1 @@
+Will consist DB design, chooice of DB, flow of data, some defined export methods for analysis, predefined ETLs, and some methods for syncing, etc... then maybe also some methods for fast writes.
