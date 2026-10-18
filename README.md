@@ -4,7 +4,7 @@ A rover that learns to drive itself, trained on our own manual-driving data via
 behavior cloning, with OpenCV-based perception, a live web dashboard, and an
 autopilot toggle for switching between manual and policy-driven control.
 
-Full architecture, hardware BOM, and phased plan: see `/docs`.
+Full architecture, hardware BOM, and phased plan: see [System Architecture & Spec](docs/SYSTEM_ARCHITECTURE_AND_SPEC.md) and [Project Roadmap & Progression](docs/PROJECT_ROADMAP_AND_PROGRESSION.md).
 
 ## Repo Structure
 
