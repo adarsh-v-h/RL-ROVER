@@ -200,7 +200,7 @@ const sendLatestCommand=async()=>{
   refused=!await requestMove(direction);
   if(refused){
    endHold();desiredDirection="S";
-   notify("REFUSED: the laptop has the motors. Close its program to drive from here.")
+   notify("REFUSED: STOP was just pressed, or the laptop has the motors. Press the button again. If that does not help, close the laptop program.")
   }
  }catch(e){
   notify("ROVER LINK DELAY / ERROR. Check direct ROVER_CONTROL Wi-Fi.")

@@ -13,7 +13,7 @@ bool motorsBegin(MotorReportFn report);
 // False when a dashboard stop still holds and the command was ignored.
 bool motorsFromLaptop(std::optional<uint32_t> seq, int left, int right);
 
-// False when the laptop has the motors.
+// False when the laptop has the motors or a dashboard stop still holds.
 bool motorsFromDashboard(int left, int right);
 
 void motorsDashboardStop();

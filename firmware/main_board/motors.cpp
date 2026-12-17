@@ -125,7 +125,7 @@ bool motorsFromLaptop(std::optional<uint32_t> seq, int left, int right) {
 bool motorsFromDashboard(int left, int right) {
   std::lock_guard<std::mutex> lock(mutex);
   const uint32_t now = millis();
-  if (laptopActive.isOpen(now)) return false;
+  if (laptopActive.isOpen(now) || stopHold.isOpen(now)) return false;
 
   const bool changed = left != current.left || right != current.right;
   setMotors(left, right, DrivenBy::Dashboard, now);
