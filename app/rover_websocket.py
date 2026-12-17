@@ -1,5 +1,7 @@
 import json
+import socket
 import threading
+import time
 
 from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.sync.client import connect
@@ -8,6 +10,8 @@ CONNECT_TIMEOUT_S = 1.0
 RETRY_PAUSE_S = 0.2
 CLOSE_TIMEOUT_S = 0.2
 JOIN_TIMEOUT_S = 1.3
+WATCH_S = 0.1
+SILENCE_LIMIT_S = 1.0
 SHADOW_DECISIONS = ("left", "forward", "right", "blocked")
 
 
@@ -25,6 +29,7 @@ class WebSocketTransport:
         self._events = events
         self._closing = threading.Event()
         self._ws = None
+        self._silent_since: float | None = None
         self._thread = threading.Thread(target=self._run, daemon=True)
         self.timeout_ms: int | None = None
 
@@ -43,6 +48,8 @@ class WebSocketTransport:
         ws = self._ws
         if ws is None:
             return False
+        if self._silent_since is None:
+            self._silent_since = time.monotonic()
         message = {"seq": seq, "stop": stop, "left": left, "right": right}
         try:
             ws.send(json.dumps(message, separators=(",", ":")))
@@ -68,10 +75,17 @@ class WebSocketTransport:
 
     def _read(self, ws) -> None:
         self._ws = ws
+        self._silent_since = None
         try:
-            if self._closing.is_set():
-                return
-            for raw in ws:
+            while not self._closing.is_set():
+                try:
+                    raw = ws.recv(timeout=WATCH_S)
+                except TimeoutError:
+                    if self._rover_silent():
+                        self._drop(ws)
+                        return
+                    continue
+                self._silent_since = None
                 self._handle(raw)
         except ConnectionClosed:
             pass
@@ -79,6 +93,17 @@ class WebSocketTransport:
             self._ws = None
             self.timeout_ms = None
             self._events.lost()
+
+    def _rover_silent(self) -> bool:
+        since = self._silent_since
+        return since is not None and time.monotonic() - since >= SILENCE_LIMIT_S
+
+    @staticmethod
+    def _drop(ws) -> None:
+        try:
+            ws.socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
     def _handle(self, raw) -> None:
         try:
