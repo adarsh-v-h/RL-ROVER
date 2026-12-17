@@ -3,3 +3,7 @@ firmware/.pio
 .venv/
 prompt.txt
 recordings/
+models/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

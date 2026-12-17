@@ -86,6 +86,14 @@ npm install
 npm run dev
 ```
 
+## Run it
+
+```bash
+uv sync
+uv run python -m app.model_files
+uv run pytest
+```
+
 ## Contributing
 See CONTRIBUTING.md
 
