@@ -59,7 +59,9 @@ WebSocket on `ws://192.168.4.1:81/`, JSON text, one message each. The rover is t
 | Rover | `{"type":"motors","seq":null,"left":0,"right":0,"by":"timeout"}` | It changed the motors by itself; `by` is `timeout` or `dashboard` |
 | Rover | `{"type":"shadow","image":1842,"decision":"left","scores":[0.6,0.4,0.3],"confidence":0.3}` | After each decision of the math model; scores are left, centre, right |
 
-The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image) and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none).
+The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image) and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none). When nobody has read the stream for 2 seconds, `/latest` gives the newest image, so the rover's own dashboard still has a picture without the laptop.
+
+A stop on the rover's dashboard holds for 500 ms: the rover ignores driving commands from the laptop in that time, and the laptop goes to Stopped when the message arrives.
 
 ## Settings, `app/settings.py`
 
