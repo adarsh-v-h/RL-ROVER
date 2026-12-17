@@ -282,17 +282,7 @@ Behavior Cloning (deferred) requires clean $(s_t, a_t)$ observation-action pairs
 
 ### SQLite & Storage Architecture
 
-Data storage is decoupled between relational metadata and large binary assets:
-
-1. **Disk Filesystem:** Raw video files are written directly to disk under `sessions/run_<id>/video.mp4` or individual JPEG frames.
-2. **SQLite Database Schema:** Contains lightweight structured records with indexing:
-   - `runs`: Session metadata (`run_id`, timestamp, operator, environmental notes, total frames).
-   - `telemetry`: Timestamped readings (`run_id`, `ts`, `ultrasonic_cm` (null while the sensors are removed), `imu_ax`, `imu_ay`, `imu_az`, `wheel_speed_l`, `wheel_speed_r`).
-   - `actions`: Commanded actions (`run_id`, `ts`, `stop`, `left`, `right`, `source: manual|autopilot`).
-   - `frames`: Image metadata (`run_id`, `frame_index`, `ts`, `file_path`, `paired_action_id`).
-3. **Single-Worker Batch Flushing:**
-   - Writing to SQLite on every packet causes disk I/O contention and control lag.
-   - Records are appended to an in-memory queue and flushed in batches (~100 records) using a dedicated background executor thread, ensuring atomic writes without blocking the async FastAPI control loop.
+Each drive gets its own folder with the JPEG images and one SQLite database. Every image and row is written at once from a background thread. A test on the laptop showed that batching is not needed at our rate. The tables, the measurements and the queries are in [DB_DESIGN.md](DB_DESIGN.md).
 
 ---
 
