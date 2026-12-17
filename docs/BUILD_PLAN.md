@@ -485,6 +485,10 @@ In all steps, `turn_speed` means the smaller of `turn_speed` and `auto_max_speed
 - `stop()`: loop, controller (`close()`), rover link (it sends the last stop), web page (at most 2 seconds, then it goes on), video, model, recorder. An error in one of them is logged and does not keep the others from ending. It returns within 8 seconds when the disk keeps up; the recorder is always waited for. A second `stop()`, or one without `start()`, does nothing.
 - The web server compresses no WebSocket messages (`ws_per_message_deflate=False`), because a JPEG does not get smaller.
 
+**The speed bar in Auto**
+
+`State` in `app/controller.py` has a fifth field, `speed`, 0 by default: the speed of the command that `decide()` would give right now, 0 for a stop. The state message of the web server carries it as `"speed"`. In Auto the bar shows this speed; in every other mode it shows the speed that the page sends.
+
 **On the command line, `app/main.py`**
 
 - It reads the settings from `--settings`, or from `rover.toml` in the repo root when that file exists, or takes the defaults.
