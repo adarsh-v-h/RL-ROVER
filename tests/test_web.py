@@ -1,6 +1,7 @@
 import contextlib
 import http.client
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -260,8 +261,9 @@ def test_video_gives_each_image_once_and_the_newest_to_a_slow_reader(site):
 
 def test_a_slow_reader_gets_the_newest_image(site):
     with site.ws("/video", max_queue=1, max_size=None) as link:
+        noise = os.urandom(3_000_000)
         for number in range(1, 41):
-            site.image = Image(number, 0.0, b"\xff\xd8" + bytes([number]) * 3_000_000)
+            site.image = Image(number, 0.0, noise + bytes([number]))
             time.sleep(0.03)
         time.sleep(0.3)
         numbers = []
