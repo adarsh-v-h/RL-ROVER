@@ -118,7 +118,7 @@ bool motorsFromLaptop(std::optional<uint32_t> seq, int left, int right) {
   const bool accepted = !drives || !stopHold.isOpen(now);
   if (accepted) setMotors(left, right, DrivenBy::Laptop, now);
 
-  sendReport({seq, current.left, current.right, DrivenBy::Laptop});
+  sendReport({seq, current.left, current.right, accepted ? DrivenBy::Laptop : DrivenBy::Dashboard});
   return accepted;
 }
 
