@@ -80,6 +80,7 @@ Keep the wheels off the ground for tests 1 to 3. Close the laptop program, becau
 | 4 | Hold a sheet of text in front of the camera and open its test page | The text is upright and readable | Upside down: `FLIP_VERTICAL`. Mirrored: `MIRROR`. Both are in `camera/config.h` |
 | 5 | Put something with a busy pattern, such as a newspaper, on the floor at the rover's left. Open the autonomous page | The score LEFT is the lowest | `SWAP_IMAGE_SIDES` in `main_board/config.h` |
 | 6 | Put the rover on the floor, repeat tests 1 and 2 at the lowest power | It drives forward and turns left | See tests 1 and 2 |
+| 7 | Point the camera at a full newspaper page for 10 seconds, with the camera's serial monitor open | No `[CAMERA] No valid picture.` appears | Raise `SENSOR_JPEG_QUALITY` in `camera/config.h` from 12 to 16. A detailed picture can be too large for the camera's buffer, and a higher number makes it smaller |
 
 Do test 1 before test 2, because `MOTORS_REVERSED` also changes the turns. Do test 5 after test 4. The received math model swaps left and right, and the received camera code did not turn the picture. We do not know yet if the swap is still right with the turned picture.
 
