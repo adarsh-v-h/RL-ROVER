@@ -9,22 +9,16 @@ Full architecture, hardware BOM, and phased plan: see [System Architecture & Spe
 ## Repo Structure
 
 ```
-firmware/     ESP32 + ESP32-CAM code (PlatformIO)
+firmware/     Code for the ESP32 main board and the ESP32-CAM (Arduino)
 brain/        OpenCV perception, compression, and the driving model (Python)
 backend/      Command arbiter + WebSocket server (Python)
 frontend/     Live dashboard, manual controls, autopilot toggle
 docs/         Project plan, architecture diagrams, data/message schema
 ```
 
-**Current status:** only `firmware/` exists so far, with a minimal build
-confirming the ESP32 toolchain compiles correctly. `brain/`, `backend/`, and
-`frontend/` are not built yet, they're listed above so the structure is clear
-going in.
-
 ## Prerequisites
 
-- **For firmware work:** VS Code + the PlatformIO IDE extension (installs the
-  ESP32 toolchain automatically on first use). No manual Arduino IDE setup needed.
+- **For firmware work:** the Arduino IDE.
 - **For brain/backend/frontend work (once they exist):** Python 3.11+, and
   Docker (Docker Desktop is easiest) so everyone runs the same dependency
   versions regardless of laptop OS.
@@ -33,35 +27,7 @@ going in.
 
 ## Getting Started (Firmware)
 
-```bash
-git clone https://github.com/adarsh-v-h/RL-ROVER.git
-pip install -r requirements.txt
-```
-
-Open the `firmware/` folder directly in VS Code, PlatformIO auto-detects the
-project from `platformio.ini`. Then either use the PlatformIO toolbar
-(checkmark icon = build), or from the terminal:
-
-```bash
-cd firmware
-pio run
-```
-
-This compiles the code into machine code for the ESP32, no physical board
-needed for this step. A clean build with no errors means the toolchain is
-correctly set up on your machine.
-
-To flash it to a real board later (once you have one connected via USB):
-
-```bash
-pio run --target upload
-```
-
-To watch serial output from a connected board:
-
-```bash
-pio device monitor
-```
+Everything about the two boards, from the libraries to flashing and the first checks, is in [firmware/README.md](firmware/README.md).
 
 ## Getting Started (Brain / Backend) — once those folders exist
 

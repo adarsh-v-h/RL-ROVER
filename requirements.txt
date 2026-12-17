@@ -1,7 +1,3 @@
-platformio    # only needed if using the CLI directly instead of the
-              # VS Code PlatformIO extension (which installs its own
-              # toolchain automatically and doesn't need this)
- 
 fastapi
 uvicorn[standard]     # ASGI server to run FastAPI
 websockets            # rover<->backend and backend<->frontend real-time links
