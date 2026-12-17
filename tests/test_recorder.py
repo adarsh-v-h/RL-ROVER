@@ -6,8 +6,8 @@ import time
 from datetime import datetime
 
 import pytest
-from app.recorder import Recorder
 
+from app.recorder import Recorder
 from app.settings import load_settings
 from app.types import Command, Decision, Drop, Image, ModelAnswer, Sent, ShadowAnswer
 
