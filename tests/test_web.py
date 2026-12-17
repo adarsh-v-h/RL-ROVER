@@ -9,12 +9,12 @@ import urllib.request
 
 import pytest
 import uvicorn
-from app.web import create_app
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
 from app.controller import State
 from app.types import Image
+from app.web import create_app
 
 
 class FakeController:
