@@ -60,3 +60,25 @@ WebSocket on `ws://192.168.4.1:81/`, JSON text, one message each. The rover is t
 | Rover | `{"type":"shadow","image":1842,"decision":"left","scores":[0.6,0.4,0.3],"confidence":0.3}` | After each decision of the math model; scores are left, centre, right |
 
 The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image) and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none).
+
+## Settings, `app/settings.py`
+
+`load_settings(path=None)` returns a frozen `Settings`. Without a path, or for a name missing in the file, the default is used. The file is TOML. An unknown name or a value outside its limits raises `ValueError` with the name in the message.
+
+| Name | Default | Limits |
+|---|---|---|
+| `camera_stream_url` | `http://192.168.4.50/stream` | |
+| `rover_http_url` | `http://192.168.4.1` | |
+| `rover_ws_url` | `ws://192.168.4.1:81/` | |
+| `min_power`, `max_power` | 65, 190 | 0 to 255, and min below max |
+| `forward_sign` | 1 | 1 or -1 |
+| `swap_sides` | false | |
+| `auto_max_speed` | 40 | 0 to 100 |
+| `max_image_age_s` | 0.5 | above 0 |
+| `page_silence_s` | 0.3 | above 0 |
+| `restart_limit_s` | 1.0 | above 0 |
+| `drop_window_s` | 5.0 | above 0 |
+| `max_rover_timeout_ms` | 300 | above 0 |
+| `recordings_dir` | `recordings` | |
+| `min_free_gb` | 2.0 | 0 or more |
+| `model_dir` | `models/depth-anything-v2-small` | |
