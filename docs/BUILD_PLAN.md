@@ -306,7 +306,7 @@ Drops are watched in every mode, also in `stopped`. Video is lost when the newes
 
 | Element | Content |
 |---|---|
-| `canvas#video` | The newest image, filling the window with its shape kept. No page scroll from 1024x640 up |
+| `canvas#video` | The newest image, filling the window with its shape kept. What does not fit is cut off at the top only, because the bottom shows the floor right in front of the rover. No page scroll from 1024x640 up |
 | `#no-video` | "No video", large over the picture; visible only while `video_ok` is false |
 | `#arrow-up`, `#arrow-down`, `#arrow-left`, `#arrow-right` | Arrow icons (inline SVG), visible only while a key of that direction is held |
 | `#speed` | The speed bar: `role="meter"`, `aria-valuemin` -100, `aria-valuemax` 100, `aria-valuenow` the whole speed that is sent |
