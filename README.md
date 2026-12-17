@@ -83,6 +83,12 @@ rover_ws_url = "ws://127.0.0.1:8083/"
 
 `rover.example.toml` lists the other settings that are changed on the day.
 
+After a drive in Auto, compare our model with the rover's math model. This writes `comparison.md` into the newest drive's folder in `recordings/`:
+
+```bash
+uv run python -m app.compare
+```
+
 ## Contributing
 See CONTRIBUTING.md
 
