@@ -4,9 +4,9 @@ import threading
 import time
 
 import pytest
-from app.rover_link import RoverLink, to_power
 from websockets.sync.server import serve
 
+from app.rover_link import RoverLink, to_power
 from app.settings import load_settings
 from app.types import Command, Decision
 from fakes.rover import FakeRover
