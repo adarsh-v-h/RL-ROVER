@@ -5,9 +5,10 @@ import urllib.error
 import urllib.request
 
 import pytest
-from fakes.rover import FakeRover
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
+
+from fakes.rover import FakeRover
 
 
 def wait_for(check, seconds=2.0):
@@ -118,6 +119,7 @@ def test_dashboard_stop_is_reported_and_holds_for_half_a_second():
         while time.monotonic() - began < 1.5 and moved is None:
             seq += 1
             send(link, seq, 100, 100)
+            read(link)
             time.sleep(0.02)
             if rover.motors[0] == 100:
                 moved = time.monotonic() - began
