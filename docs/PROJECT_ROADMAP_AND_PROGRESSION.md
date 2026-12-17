@@ -2,7 +2,9 @@
 
 **Academic Context:** Mini Project BCS586 — Department of Computer Science & Engineering, JSSATE Bengaluru (VTU)  
 **Target Completion:** December 2026  
-**Core Methodology:** Progressive Autonomy (Deterministic Foundation → Behavior Cloning → Reinforcement Learning)
+**Core Methodology:** Progressive Autonomy (Deterministic Foundation → Pre-trained Image Model → Behavior Cloning → Reinforcement Learning)
+
+> **Scope change (December 2026):** The ultrasonic sensors were removed from the rover, so Level 1 is on hold. An existing pre-trained image model makes the driving decisions on the laptop, so Level 3 (Behavior Cloning) and phase P6 are deferred. Sections below that mention distance sensing or Behavior Cloning describe the original plan.
 
 ---
 
@@ -78,7 +80,7 @@ Autonomy is developed in progressive capability stages rather than built simulta
 
 ---
 
-### Level 1 — Basic Logic-Based Autonomous Control
+### Level 1 — Basic Logic-Based Autonomous Control (On Hold)
 
 - **Principle:** Explicit, hand-engineered rules operating purely on distance and IMU sensors without computer vision or machine learning.
 - **Rule Architecture:**
@@ -93,7 +95,7 @@ Autonomy is developed in progressive capability stages rather than built simulta
   ELSE:
       DRIVE_FORWARD(speed=NOMINAL)
   ```
-- **Role in Stack:** Serves as the permanent, unbypassable low-level hardware safety reflex.
+- **Role in Stack:** Intended as the unbypassable low-level hardware safety reflex. Not active while the ultrasonic sensors are removed.
 
 ---
 
@@ -119,7 +121,7 @@ Autonomy is developed in progressive capability stages rather than built simulta
 
 ---
 
-### Level 3 — Behavior Cloning: Learning to Imitate the Driver
+### Level 3 — Behavior Cloning: Learning to Imitate the Driver (Deferred)
 
 - **Principle:** Trains a supervised convolutional neural network (CNN) or MLP to predict continuous steering and throttle commands directly from synchronized observation vectors $(F_t, T_t)$.
 - **Workflow:**
@@ -180,12 +182,12 @@ flowchart TD
 
 | Phase | Duration | Scope & Key Milestones | Acceptance Criteria |
 |---|---|---|---|
-| **P1** | 2 Weeks | Component bench-testing: verify L298N, ESP32, ESP32-CAM, MPU6050, HC-SR04. | Stable 5V logic rail under simulated motor stall; camera streaming over SoftAP. |
+| **P1** | 2 Weeks | Component bench-testing: verify TB6612FNG, ESP32, ESP32-CAM, MPU6050, HC-SR04. | Stable 5V logic rail under simulated motor stall; camera streaming over SoftAP. |
 | **P2** | 2–3 Weeks | Chassis assembly, wiring harness, encoder disks, power isolation routing. | Rover moves forward/reverse/turns via PWM; encoders report wheel ticks accurately. |
 | **P3** | 2 Weeks | Control Plane WebSocket, Data Plane MJPEG, FastAPI backend, web teleop UI. | Operator drives rover from web browser; control latency <100 ms; watchdog works. |
 | **P4** | 3–4 Weeks | Extensive manual driving sessions; database logging of runs, actions, frames. | >5,000 synchronized $(s_t, a_t)$ records saved with valid timestamp alignment. |
 | **P5** | 2–3 Weeks | OpenCV corridor extraction (bottom 25%), gradient/FFT scoring, rule ladder. | Near-field perception runs at >30 FPS on laptop; successfully detects obstacles. |
-| **P6** | 2 Weeks | Behavior Cloning network training in PyTorch; loss convergence; validation split. | Model achieves low validation MSE; steering predictions match human curves. |
+| **P6 (Deferred)** | 2 Weeks | Behavior Cloning network training in PyTorch; loss convergence; validation split. | Model achieves low validation MSE; steering predictions match human curves. |
 | **P7** | 3–4 Weeks | Autopilot toggle integration; real-world autonomous runs with safety supervisor. | Rover navigates hallway without intervention; stops if path is fully obstructed. |
 | **P8** | Ongoing | Latency profiling, PyBullet simulation prototyping, documentation, review defense. | Hard deadline: all functional work, testing, and reports complete by Dec 2026. |
 

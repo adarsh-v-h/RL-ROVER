@@ -1,7 +1,7 @@
 # Self-Driving Rover
 
-A rover that learns to drive itself, trained on our own manual-driving data via
-behavior cloning, with OpenCV-based perception, a live web dashboard, and an
+A rover that drives itself from its camera feed, using an existing pre-trained
+image model on the laptop, with OpenCV-based perception, a live web dashboard, and an
 autopilot toggle for switching between manual and policy-driven control.
 
 Full architecture, hardware BOM, and phased plan: see [System Architecture & Spec](docs/SYSTEM_ARCHITECTURE_AND_SPEC.md) and [Project Roadmap & Progression](docs/PROJECT_ROADMAP_AND_PROGRESSION.md).
@@ -10,7 +10,7 @@ Full architecture, hardware BOM, and phased plan: see [System Architecture & Spe
 
 ```
 firmware/     ESP32 + ESP32-CAM code (PlatformIO)
-brain/        OpenCV perception, compression, and the behavior-cloned policy (Python)
+brain/        OpenCV perception, compression, and the driving model (Python)
 backend/      Command arbiter + WebSocket server (Python)
 frontend/     Live dashboard, manual controls, autopilot toggle
 docs/         Project plan, architecture diagrams, data/message schema
