@@ -27,6 +27,7 @@ class State:
     reason: str
     video_ok: bool
     rover_ok: bool
+    speed: float = 0
 
 
 @dataclass
@@ -247,6 +248,7 @@ class Controller:
                 decision.reason,
                 video_ok=self._drops.video.is_ok(now),
                 rover_ok=self._drops.commands.is_ok(now),
+                speed=decision.command.speed,
             )
 
     def close(self) -> None:

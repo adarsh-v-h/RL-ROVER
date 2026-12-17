@@ -129,6 +129,7 @@ def create_app(
                         "video_ok": state.video_ok,
                         "rover_ok": state.rover_ok,
                         "warning": warning(),
+                        "speed": state.speed,
                     }
                 )
                 await asyncio.sleep(STATE_INTERVAL_S)
