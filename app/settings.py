@@ -21,6 +21,10 @@ class Settings:
     recordings_dir: str = "recordings"
     min_free_gb: float = 2.0
     model_dir: str = "models/depth-anything-v2-small"
+    rover_protocol: str = "websocket"
+    command_interval_s: float = 0.05
+    reply_timeout_s: float = 0.2
+    decision_life_s: float = 0.2
 
 
 def _check(name: str, value, default) -> None:
@@ -69,6 +73,10 @@ def _validate(s: Settings) -> None:
         "restart_limit_s",
         "drop_window_s",
         "max_rover_timeout_ms",
+        "command_interval_s",
+        "reply_timeout_s",
+        "decision_life_s",
     ):
         _in_range(name, getattr(s, name) > 0, "must be above 0")
+    _in_range("rover_protocol", s.rover_protocol in ("websocket", "http"), "must be websocket or http")
     _in_range("min_free_gb", s.min_free_gb >= 0, "must be 0 or more")
