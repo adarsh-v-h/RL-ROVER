@@ -384,3 +384,33 @@ def test_an_error_in_a_listener_does_not_end_the_link():
             assert len(calls) > 10
         finally:
             link.stop()
+
+
+def test_a_connection_without_any_answer_is_made_again():
+    hellos = []
+    with ScriptedRover(lambda link, message: hellos.append(link) if link not in hellos else None) as rover:
+        with Run(rover) as run:
+            run.decide(drive())
+            assert wait_for(lambda: len(hellos) >= 3, 6)
+            assert set(run.results()) == {"no_reply"}
+
+
+def test_a_quiet_connection_without_commands_stays_open():
+    with ScriptedRover(lambda link, message: None) as rover, Run(rover) as run:
+        assert wait_for(lambda: run.link.timeout_ms == 300)
+        first = rover.link
+        time.sleep(2)
+        assert rover.link is first and run.link.timeout_ms == 300
+
+
+def test_answered_commands_keep_the_connection():
+    def answer(link, message):
+        link.send(motors(message["seq"], message["left"], message["right"]))
+
+    with ScriptedRover(answer) as rover, Run(rover) as run:
+        run.decide(drive())
+        assert wait_for(lambda: rover.messages)
+        first = rover.link
+        time.sleep(2.5)
+        assert rover.link is first
+        assert set(run.results()) == {"accepted"}

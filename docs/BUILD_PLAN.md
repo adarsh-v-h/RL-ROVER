@@ -172,6 +172,7 @@ How the fake rover behaves:
 - `on_motors(left, right, by)` is called when the rover changed its motors by itself, with positive as forward after `forward_sign` and `swap_sides` are undone. `on_shadow(shadow_answer)` is called for each decision of the math model: `image` goes into `camera_number`, `scores` into left, centre and right, and `received_at` comes from `now`.
 - An error in `on_sent`, `on_motors` or `on_shadow` does not end the link.
 - A message that is not valid is ignored.
+- With `websocket`, a connection on which commands were sent but no message came back for 1 second counts as lost. Otherwise a rover that lost its power would keep the old connection alive for many seconds.
 - After a lost connection it connects again, and keeps trying at least once a second. A connection attempt gives up after 1 second, and it waits 0.2 seconds between attempts. While there is no connection, each command still gives `no_reply`.
 - `stop()` sends a last stop to the rover when it can, and returns within 2 seconds. A second `stop()` does nothing.
 
