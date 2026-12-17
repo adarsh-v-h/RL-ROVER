@@ -156,6 +156,8 @@ class Controller:
         self._answer: ModelAnswer | None = None
         self._blocked_since: float | None = None
         self._rover_timeout_ms: int | None = None
+        self._decided_at = 0.0
+        self._closed = False
 
     def press_stop(self) -> None:
         with self._lock:
@@ -229,7 +231,12 @@ class Controller:
 
     def decide(self) -> Decision:
         with self._lock:
-            return self._decision(self._catch_up())
+            now = self._catch_up()
+            silent_s = now - max(self._decided_at, self._chosen_at)
+            if _over(silent_s, self._settings.restart_limit_s):
+                self._stop("program_silent", now)
+            self._decided_at = now
+            return self._decision(now)
 
     def state(self) -> State:
         with self._lock:
@@ -247,9 +254,10 @@ class Controller:
             self._catch_up()
             unfinished = self._drops.open
         self._report(unfinished)
+        self._closed = True
 
     def _report(self, drop: Drop | None) -> None:
-        if drop is not None:
+        if drop is not None and not self._closed:
             self._on_drop(drop)
 
     def _catch_up(self) -> float:

@@ -255,7 +255,8 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than 0.3 s. Neither counts before the first image or the first accepted command since the program started.
 
-- `close()` is called last, after every other part has stopped.
+- `close()` is called when the program ends. After it, no drop is reported any more.
+- When two `decide()` calls are more than `restart_limit_s` apart in Manual or Auto, counted from the choice of the mode at the earliest, the mode goes to `stopped` with the reason `program_silent`. So after a freeze or after the laptop's sleep, the rover never drives on by itself.
 - A drop starts when one of them is lost; `started_at` is the last good moment of the first one. It ends when both are good again; `ended_at` is the moment of the event that did this.
 - `lost` is `both` when both were lost at any time in it. `action` is `stopped` when the mode went to `stopped` during it because of `rover_silent`, `image_too_old` or `repeated_drops`, and `continued` otherwise.
 

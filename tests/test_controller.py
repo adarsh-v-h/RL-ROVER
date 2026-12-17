@@ -636,3 +636,50 @@ def test_the_listener_may_ask_the_controller():
     world.lose("video", 1)
     world.step()
     assert len(seen) == 2
+
+
+def test_a_program_that_froze_does_not_drive_on():
+    for start in ("manual", "auto"):
+        world = getattr(World(), start)()
+        for _ in range(22):
+            world.time = round(world.time + TICK, 3)
+            world.controller.person(world.speed, world.angle, world.presses)
+            world.controller.image(world.time)
+            world.controller.model(ModelAnswer(999, world.time, world.time, 5, 30, 0, False))
+            world.reply()
+        assert world.controller.decide() == Decision(STOP, "stopped", "controller", "program_silent")
+
+
+def test_a_short_freeze_changes_nothing():
+    world = World().auto()
+    for _ in range(18):
+        world.time = round(world.time + TICK, 3)
+        world.controller.person(world.speed, world.angle, world.presses)
+        world.controller.image(world.time)
+        world.controller.model(ModelAnswer(999, world.time, world.time, 5, 30, 0, False))
+        world.reply()
+    assert world.controller.decide().mode == "auto"
+
+
+def test_a_mode_chosen_after_a_freeze_starts_fresh():
+    world = World()
+    world.step(0.5)
+    world.time += 5
+    world.controller.image(world.time)
+    world.reply()
+    assert world.controller.choose_mode("manual") is None
+    world.time += 0.1
+    world.controller.person(0, 0, 0)
+    assert world.controller.decide().mode == "manual"
+
+
+def test_after_close_no_drop_is_reported():
+    world = World()
+    world.step(0.5)
+    world.controller.close()
+    world.time += 3
+    world.controller.image(world.time)
+    world.reply()
+    world.controller.decide()
+    world.controller.close()
+    assert world.drops == []
