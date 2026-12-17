@@ -53,7 +53,8 @@ CREATE TABLE model_answers (
     answered_at  REAL NOT NULL,
     took_ms      REAL NOT NULL,
     speed        REAL NOT NULL,
-    angle        REAL NOT NULL
+    angle        REAL NOT NULL,
+    blocked      INTEGER NOT NULL
 );
 
 CREATE TABLE shadow_answers (
@@ -75,6 +76,14 @@ CREATE TABLE drops (
     action     TEXT NOT NULL CHECK (action IN ('continued', 'stopped'))
 );
 
+CREATE TABLE rover_moves (
+    id          INTEGER PRIMARY KEY,
+    moved_at    REAL NOT NULL,
+    left_power  INTEGER NOT NULL,
+    right_power INTEGER NOT NULL,
+    moved_by    TEXT NOT NULL
+);
+
 CREATE INDEX images_camera_number ON images (camera_number);
 CREATE INDEX shadow_camera_number ON shadow_answers (camera_number);
 ```
@@ -84,7 +93,9 @@ CREATE INDEX shadow_camera_number ON shadow_answers (camera_number);
 - A command and its reply share one row, so one row shows who decided, what we sent and what the rover accepted.
 - `camera_number` is the number that the camera gives to an image. It is empty until the camera firmware sends it. Our own `number` cannot link the two models, because the rover does not know it.
 - `captured_ms` is the camera's own clock when it took the picture. It starts again from 0 when the camera restarts.
-- `file` is empty when the image was not saved because the disk was nearly full.
+- `file` is empty when the image was not saved, because the disk was nearly full or the write failed.
+- `blocked` is 1 when the model found no free way.
+- `rover_moves` holds the motor changes that the rover made by itself: its own timeout, or a person on its dashboard. Positive is forward.
 - `ended_at` is empty when the program closed during a drop.
 
 ## Writing
@@ -135,4 +146,3 @@ A table is exported to CSV with `sqlite3 -header -csv drive.db "SELECT * FROM co
 
 - Cleaning up old drives. We look at this when disk space runs low.
 - Syncing between laptops. Sending the folder is enough.
-- A table for motor changes the rover makes by itself. It comes with the WebSocket, which reports them.
