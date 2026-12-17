@@ -23,6 +23,9 @@ def test_defaults_match_the_rover_as_built():
     assert s.max_rover_timeout_ms == 300
     assert s.min_free_gb == 2.0
     assert (s.recordings_dir, s.model_dir) == ("recordings", "models/depth-anything-v2-small")
+    assert (s.floor_bottom_m, s.floor_line_m, s.camera_view_deg, s.camera_ahead_m) == (0.25, 0.5, 54, 0.1)
+    assert (s.rover_width_m, s.side_margin_m) == (0.24, 0.1)
+    assert (s.full_speed_m_s, s.full_turn_deg_s, s.turn_speed) == (0.5, 290, 20)
 
 
 def test_file_changes_only_the_names_it_has(tmp_path):
@@ -44,6 +47,19 @@ def test_file_changes_only_the_names_it_has(tmp_path):
         ("page_silence_s = -0.1", "page_silence_s"),
         ("min_free_gb = -1", "min_free_gb"),
         ("blocked_limit_s = 0", "blocked_limit_s"),
+        ("floor_bottom_m = 0", "floor_bottom_m"),
+        ("floor_bottom_m = 0.5", "floor_line_m"),
+        ("floor_line_m = 0.2", "floor_bottom_m"),
+        ("camera_view_deg = 0", "camera_view_deg"),
+        ("camera_view_deg = 180", "camera_view_deg"),
+        ("camera_ahead_m = -0.1", "camera_ahead_m"),
+        ("rover_width_m = 0", "rover_width_m"),
+        ("side_margin_m = -0.1", "side_margin_m"),
+        ("full_speed_m_s = 0", "full_speed_m_s"),
+        ("full_turn_deg_s = 0", "full_turn_deg_s"),
+        ("turn_speed = -1", "turn_speed"),
+        ("turn_speed = 101", "turn_speed"),
+        ("turn_speed = 20.5", "turn_speed"),
         ("command_interval_s = 0", "command_interval_s"),
         ("reply_timeout_s = 0", "reply_timeout_s"),
         ("decision_life_s = 0", "decision_life_s"),
@@ -74,6 +90,15 @@ def test_edge_values_and_whole_seconds_are_allowed(tmp_path):
     s = load_settings(write(tmp_path, text))
     assert (s.min_power, s.max_power, s.auto_max_speed) == (0, 255, 100)
     assert (s.min_free_gb, s.forward_sign, s.restart_limit_s) == (0, -1, 1)
+
+
+def test_edge_values_of_the_model_are_allowed(tmp_path):
+    text = (
+        "camera_ahead_m = 0\nside_margin_m = 0\nturn_speed = 0\nfull_speed_m_s = 1\ncamera_view_deg = 60.5\n"
+    )
+    s = load_settings(write(tmp_path, text))
+    assert (s.camera_ahead_m, s.side_margin_m, s.turn_speed) == (0, 0, 0)
+    assert (s.full_speed_m_s, s.camera_view_deg) == (1, 60.5)
 
 
 def test_a_missing_file_is_an_error(tmp_path):
