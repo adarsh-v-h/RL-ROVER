@@ -498,3 +498,36 @@ In all steps, `turn_speed` means the smaller of `turn_speed` and `auto_max_speed
 - After `stop()`, it waits for the background compressing, then compresses the drive that just ended, says one line about the result, and ends with exit code 0. An error in it is one line, and the exit code stays 0. A signal during the compressing ends the program at once with `os._exit(130)`; the next start finishes the work.
 - Every printed line is flushed at once.
 - `rover.example.toml` in the repo root shows the settings that people change on the day, each with one line of explanation, with the default values.
+
+## Comparing the two models, `app/compare.py`
+
+`uv run python -m app.compare [drive folder]` compares, for one recorded drive, our model with the math model that runs in shadow on the rover. Without a folder it takes the drive folder with the highest name in `recordings_dir`, with the settings from `rover.toml` in the repo root when that file exists, else the defaults. It writes `comparison.md` into the drive's folder, and prints its path and the sentence "Both models judged ..." (or the sentence for no pairs).
+
+**Pairs.** A pair is one picture that both models judged: a row of `shadow_answers` and a row of `model_answers` whose images have the same `camera_number`. Images without a camera number, and answers without a partner, are not pairs. When one model answered the same picture more than once, its first answer counts: the one with the lowest `id`.
+
+**Our answer as a word.** `blocked` when `blocked` is true; otherwise `left` when the angle is below -15, `right` when it is above 15, and `forward` in between, so that it can be put beside the math model's word. 15 is the constant `TURN_DEG`, a float.
+
+`compare(folder)` takes a `Path` and returns a `Comparison` with these fields:
+
+| Field | Meaning |
+|---|---|
+| `pairs` | The number of pairs |
+| `same` | Pairs where both words are the same |
+| `table` | A dict from (math model's word, our word) to the number of pairs, for all 16 combinations, 0 included |
+| `ours_only`, `shadow_only` | The number of answers of one model whose picture the other did not judge, every answer counted, also our answers on images without a camera number |
+| `our_median_ms` | Median of `took_ms` of all our answers, `None` without answers |
+| `different` | All pairs whose words differ, as a list of `Difference`, by rising camera number, with the fields `camera_number`, `shadow` (the math model's word), `ours` (our word), `angle` (ours), `confidence` (the math model's) and `file` (the image's) |
+
+- A drive without pairs is no error: the numbers are 0, and the report says that the models never judged the same picture, and why this happens: our model only works in Auto.
+- A folder without `drive.db`, or a database that cannot be read, raises `ValueError` with the folder in the message, and never makes a file. The command then prints this one line and ends with exit code 1.
+- The database is opened read only (`mode=ro`), so a drive that is still being recorded can be compared.
+
+`write_report(folder)` runs `compare`, writes `comparison.md` into the folder and returns its `Path`.
+
+**The report, `comparison.md`.** Plain sentences and tables, readable without the program:
+
+1. Title with the drive's folder name, and one sentence: "Both models judged N pictures. They agreed on M of them (P%)." P is a whole number, rounded. Without pairs, this sentence is instead: "The two models never judged the same picture. Our model only works in Auto, so drive in Auto to compare them."
+2. The 4x4 table: rows the math model's word, columns ours, in the order left, forward, right, blocked.
+3. How fast our model was: the median in whole milliseconds, like `90 ms`, and how many answers had no partner on each side.
+4. The first 30 differences, by rising camera number, each with a Markdown link to its image, like `[000002](images/000002.jpg)`, the two words, our angle and the math model's confidence. Only these links point at `images/`.
+5. The sentence: "This says how often the two models agree, not which one is right. For that, look at the pictures."
