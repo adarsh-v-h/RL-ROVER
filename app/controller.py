@@ -1,3 +1,4 @@
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -17,7 +18,7 @@ def _over(seconds: float, limit_s: float) -> bool:
 
 
 def _cut(value: float, low: float, high: float) -> float:
-    return max(low, min(high, value))
+    return max(low, min(high, value)) if math.isfinite(value) else 0
 
 
 @dataclass(frozen=True)

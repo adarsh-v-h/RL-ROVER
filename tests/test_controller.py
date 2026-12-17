@@ -1,8 +1,8 @@
 import dataclasses
 
 import pytest
-from app.controller import Controller
 
+from app.controller import Controller
 from app.settings import load_settings
 from app.types import Command, Decision, ModelAnswer, Sent
 
