@@ -16,7 +16,7 @@ def peer_closed(sock: socket.socket) -> bool:
         return True
 
 
-def _shutdown(sock: socket.socket) -> None:
+def shutdown_socket(sock: socket.socket) -> None:
     try:
         sock.shutdown(socket.SHUT_RDWR)
     except OSError:
@@ -33,7 +33,7 @@ class Connections:
         with self._lock:
             self._open.add(sock)
             if self.closing.is_set():
-                _shutdown(sock)
+                shutdown_socket(sock)
 
     def release(self, sock: socket.socket) -> None:
         with self._lock:
@@ -42,7 +42,7 @@ class Connections:
     def shutdown_all(self) -> None:
         with self._lock:
             for sock in self._open:
-                _shutdown(sock)
+                shutdown_socket(sock)
 
     def close(self) -> None:
         self.closing.set()
