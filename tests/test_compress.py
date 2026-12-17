@@ -11,10 +11,10 @@ import time
 
 import numpy as np
 import pytest
-from app.compress import compress_all, compress_drive, read_image
-from app.recorder import Recorder
 from PIL import Image as Picture
 
+from app.compress import compress_all, compress_drive, read_image
+from app.recorder import Recorder
 from app.settings import load_settings
 from app.types import Image
 
