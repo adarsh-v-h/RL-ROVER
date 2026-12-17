@@ -56,9 +56,32 @@ npm run dev
 
 ```bash
 uv sync
-uv run python -m app.model_files
-uv run pytest
+uv run python -m app.model_files   # once, needs internet
 ```
+
+Join the rover's Wi-Fi, then start the program. It opens the page in the browser.
+
+```bash
+uv run python -m app.main
+```
+
+Keys on the page: `W` or `Up` forward, `S` or `Down` back, `A` or `Left` and `D` or `Right` steer, `Space` STOP. The buttons choose Manual or Auto. Ctrl+C in the terminal ends the drive and compresses its images.
+
+To try it without the rover, start the fakes with a folder of JPEG images:
+
+```bash
+uv run python -m fakes --images <folder>
+```
+
+Then write a `rover.toml` in the repo root with the addresses that this command prints, and start the program in a second terminal:
+
+```toml
+camera_stream_url = "http://127.0.0.1:8080/stream"
+rover_http_url = "http://127.0.0.1:8082"
+rover_ws_url = "ws://127.0.0.1:8083/"
+```
+
+`rover.example.toml` lists the other settings that are changed on the day.
 
 ## Contributing
 See CONTRIBUTING.md
