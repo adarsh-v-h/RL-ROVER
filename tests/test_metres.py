@@ -3,8 +3,8 @@ import math
 
 import numpy as np
 import pytest
-from app.metres import Floor
 
+from app.metres import Floor
 from app.settings import load_settings
 
 SETTINGS = dataclasses.replace(load_settings(), floor_bottom_m=0.25, floor_line_m=0.5)

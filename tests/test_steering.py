@@ -4,9 +4,9 @@ import random
 
 import numpy as np
 import pytest
-from app.steering import Steering
 
 from app.settings import load_settings
+from app.steering import Steering
 
 SETTINGS = load_settings()
 STILL = dataclasses.replace(SETTINGS, turn_speed=0)

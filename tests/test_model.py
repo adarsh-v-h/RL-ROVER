@@ -3,8 +3,8 @@ import time
 
 import numpy as np
 import pytest
-from app.model import Model
 
+from app.model import Model
 from app.settings import load_settings
 from app.types import Image
 

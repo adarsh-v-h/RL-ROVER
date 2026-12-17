@@ -6,9 +6,9 @@ import time
 
 import numpy as np
 import pytest
-from app.depth import DepthModel
 from PIL import Image as Picture
 
+from app.depth import DepthModel
 from app.settings import load_settings
 
 
