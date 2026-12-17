@@ -133,6 +133,13 @@ bool motorsFromDashboard(int left, int right) {
   return true;
 }
 
+void motorsDashboardRelease() {
+  std::lock_guard<std::mutex> lock(mutex);
+  if (!moving() || current.by != DrivenBy::Dashboard) return;
+  setMotors(0, 0, DrivenBy::Dashboard, millis());
+  sendReport(current);
+}
+
 void motorsDashboardStop() {
   std::lock_guard<std::mutex> lock(mutex);
   const uint32_t now = millis();

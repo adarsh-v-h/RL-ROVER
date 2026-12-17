@@ -39,6 +39,11 @@ void handleStop() {
   sendOk(true);
 }
 
+void handleRelease() {
+  motorsDashboardRelease();
+  sendOk(true);
+}
+
 void handleMove() {
   const String direction = server.arg("d");
   const int v = server.hasArg("v") ? constrain(server.arg("v").toInt(), 0, 255) : maxSpeed;
@@ -48,6 +53,7 @@ void handleMove() {
   else if (direction == "B") sendOk(motorsFromDashboard(-v, -v));
   else if (direction == "L") sendOk(motorsFromDashboard(-v, slow));
   else if (direction == "R") sendOk(motorsFromDashboard(slow, -v));
+  else if (direction == "release") handleRelease();
   else handleStop();
 }
 

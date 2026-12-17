@@ -108,7 +108,7 @@ p{color:var(--muted);line-height:1.7;font-family:"Trebuchet MS",Arial,sans-serif
     <button class="key blank">·</button><button class="key" data-dir="F">↑</button><button class="key blank">·</button>
     <button class="key" data-dir="L">←</button><button class="key stop" data-dir="S">STOP</button><button class="key" data-dir="R">→</button>
     <button class="key blank">·</button><button class="key" data-dir="B">↓</button><button class="key blank">·</button>
-   </div><div class="eyebrow">Motor power <b id="speedLabel">125 OF 255</b></div><input class="range" id="speed" type="range" min="65" max="190" value="125"><p class="hint">Hold a direction. Releasing sends STOP. Firmware also has a command timeout.</p></div></div>
+   </div><div class="eyebrow">Motor power <b id="speedLabel">125 OF 255</b></div><input class="range" id="speed" type="range" min="65" max="190" value="125"><p class="hint">Hold a direction. Releasing stops the motors. Firmware also has a command timeout.</p></div></div>
    <div class="panel"><div class="panelhead">ROVER CONNECTION <span>ESP32</span></div><div class="panelbody"><div class="flow" id="mFlow">BROWSER → MAIN ESP32 → TB6612FNG → MOTORS</div><p class="hint" id="mMessage">Checking rover API…</p></div></div>
   </div>
  </div>
@@ -150,7 +150,7 @@ const startCamera=(page,image,placeholder,onPicture,onError)=>{
 };
 
 const leavePage=()=>{
- if(repeat)stopDrive();
+ if(repeat)releaseDrive();
  stopCamera();clearInterval(poll);show("home")
 };
 window.homePage=leavePage;
@@ -185,7 +185,7 @@ const notify=(msg)=>{
 };
 
 // One request at a time. New input replaces a waiting command. STOP goes out at once, and again after a request that was on its way.
-let desiredDirection="S",commandBusy=false,stopAgain=false,commandSequence=0;
+let desiredDirection="release",commandBusy=false,stopAgain=false,commandSequence=0;
 const requestMove=async(direction)=>{
  const r=await fetch("/move?d="+direction+"&v="+speed+"&n="+(++commandSequence),{cache:"no-store",keepalive:true});
  if(!r.ok)throw Error("HTTP "+r.status);
@@ -199,7 +199,7 @@ const sendLatestCommand=async()=>{
  try{
   refused=!await requestMove(direction);
   if(refused){
-   endHold();desiredDirection="S";
+   endHold();if(!stopAgain)desiredDirection="release";
    notify("REFUSED: STOP was just pressed, or the laptop has the motors. Press the button again. If that does not help, close the laptop program.")
   }
  }catch(e){
@@ -210,7 +210,7 @@ const sendLatestCommand=async()=>{
  }
 };
 const endHold=()=>{clearInterval(repeat);repeat=null};
-const stopDrive=()=>{endHold();desiredDirection="S";sendLatestCommand()};
+const releaseDrive=()=>{endHold();desiredDirection="release";sendLatestCommand()};
 const pressStop=()=>{
  endHold();desiredDirection="S";stopAgain=commandBusy;
  requestMove("S").catch(()=>notify("STOP was not confirmed. Press it again."))
@@ -228,7 +228,7 @@ document.querySelectorAll("[data-dir]").forEach(b=>{
  };
  const up=()=>{
   b.classList.remove("down");
-  if(d!=="S"&&desiredDirection===d)stopDrive()
+  if(d!=="S"&&desiredDirection===d)releaseDrive()
  };
  b.addEventListener("pointerdown",down);
  b.addEventListener("pointerup",up);
@@ -295,7 +295,7 @@ const refresh=async()=>{
  }
 };
 
-const releaseKeys=()=>{if(repeat)stopDrive()};
+const releaseKeys=()=>{if(repeat)releaseDrive()};
 window.addEventListener("blur",releaseKeys);
 window.addEventListener("beforeunload",releaseKeys);
 setInterval(()=>el("clock").textContent=new Date().toLocaleTimeString(),1000);

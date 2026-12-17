@@ -87,7 +87,8 @@ Do test 1 before test 2, because `MOTORS_REVERSED` also changes the turns. Do te
 ## What stops the motors
 
 - No valid laptop command for 300 ms, or no dashboard command for 600 ms. This is checked every 10 ms in its own task, so a slow browser or a slow laptop cannot delay it.
-- A stop on the dashboard. For the next 500 ms, the rover refuses driving commands from the laptop and from every dashboard. A button that is still held does not start the rover again. Press it again.
+- A STOP button on the dashboard. For the next 500 ms, the rover refuses driving commands from the laptop and from every dashboard. A button that is still held does not start the rover again. Press it again.
+- A released drive button on the dashboard. This has no hold, so another direction works at once.
 - The math model never moves or stops the motors.
 
 All these times are in `main_board/config.h`.

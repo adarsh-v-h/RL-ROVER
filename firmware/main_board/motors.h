@@ -16,6 +16,10 @@ bool motorsFromLaptop(std::optional<uint32_t> seq, int left, int right);
 // False when the laptop has the motors or a dashboard stop still holds.
 bool motorsFromDashboard(int left, int right);
 
+// For a released drive button. Stops what a dashboard drives, and never the laptop.
+void motorsDashboardRelease();
+
+// Stops whoever drives. Every driving command is refused for DASHBOARD_STOP_HOLD_MS.
 void motorsDashboardStop();
 
 MotorReport motorsNow();
