@@ -386,6 +386,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 - An image that cannot be turned into JPEG XL, or that does not come back exactly, stays as it is, with no `.jxl` beside it.
 - It can be interrupted at any moment and run again: no image is ever lost, the database never names a file that does not exist, and the next run finishes the work and leaves no half files behind.
 - When a row names a JPEG that is missing, the `.jxl` beside it is the only copy. It is never deleted, and the row then names it, when it can be turned back into a JPEG.
+- It holds the database alone from the first step to the last. A drive that is still being recorded or compressed by another program raises `sqlite3.OperationalError`, and nothing of it changes.
 - A folder that is already done is fast, because nothing is compressed twice.
 - It uses all processor cores with a thread pool in the same process, never with child processes. It calls the two functions through the module, as `imagecodecs.jpegxl_encode_jpeg(...)`, and deletes files in the same process.
 - `python -m app.compress` does it for the `recordings_dir` of the settings and prints one line for each drive.

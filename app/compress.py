@@ -42,9 +42,12 @@ def _compress_one(folder: Path, number: int, file: str) -> tuple[int, str] | Non
 def compress_drive(folder: str | Path) -> tuple[int, int]:
     folder = Path(folder)
     done = kept = 0
-    db = sqlite3.connect(folder / "drive.db")
+    db = sqlite3.connect(folder / "drive.db", timeout=1)
     try:
         db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA locking_mode=EXCLUSIVE")
+        db.execute("BEGIN EXCLUSIVE")
+        db.commit()
         rows = db.execute(
             "SELECT number, file FROM images WHERE file LIKE '%.jpg' OR file LIKE '%.jxl'"
         ).fetchall()

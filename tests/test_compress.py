@@ -3,6 +3,7 @@ import dataclasses
 import io
 import os
 import random
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -155,10 +156,19 @@ def test_the_row_changes_before_the_jpeg_is_deleted(tmp_path, monkeypatch):
     folder = drive(tmp_path, [photo(i) for i in range(20)])
     wrong = []
 
+    def after_a_crash():
+        copy = tmp_path / "copy"
+        copy.mkdir(exist_ok=True)
+        for name in ("drive.db", "drive.db-wal"):
+            (copy / name).unlink(missing_ok=True)
+            if (folder / name).exists():
+                shutil.copy(folder / name, copy / name)
+        return files(copy)
+
     def checked(real):
         def remove(path, *a, **k):
             name = f"images/{os.path.basename(os.fspath(path))}"
-            if name.endswith(".jpg") and name in files(folder):
+            if name.startswith("images/0") and name.endswith(".jpg") and name in after_a_crash():
                 wrong.append(name)
             return real(path, *a, **k)
 
@@ -191,3 +201,32 @@ def test_the_only_copy_is_never_deleted(tmp_path):
     assert files(folder) == ["images/000001.jxl", "images/000002.jpg"]
     assert read_image(folder, "images/000001.jxl") == jpegs[0]
     assert (folder / "images/000002.jxl").read_bytes() == b"damaged"
+
+
+def test_a_drive_in_use_is_left_alone(tmp_path):
+    settings = dataclasses.replace(load_settings(), recordings_dir=str(tmp_path))
+    recorder = Recorder(settings, free_bytes=lambda folder: 10**12)
+    recorder.start()
+    try:
+        recorder.image(Image(1, 1.0, photo(1)))
+        while not files(recorder.folder):
+            time.sleep(0.01)
+        with pytest.raises(sqlite3.OperationalError):
+            compress_drive(recorder.folder)
+        assert on_disk(recorder.folder) == files(recorder.folder) == ["images/000001.jpg"]
+        recorder.image(Image(2, 2.0, photo(2)))
+    finally:
+        recorder.stop()
+    assert recorder.warning is None
+    assert compress_drive(recorder.folder) == (2, 0)
+
+
+def test_two_compressions_at_once_lose_nothing(tmp_path):
+    jpegs = [photo(i % 8) for i in range(400)]
+    folder = drive(tmp_path, jpegs)
+    code = f"from app.compress import compress_drive as c; from pathlib import Path; c(Path({str(folder)!r}))"
+    started = [subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL) for _ in range(3)]
+    codes = [p.wait(60) for p in started]
+    assert 0 in codes
+    assert [read_image(folder, file) for file in files(folder)] == jpegs
+    assert on_disk(folder) == files(folder)
