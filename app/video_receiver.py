@@ -1,3 +1,4 @@
+import http.client
 import socket
 import threading
 import time
@@ -61,30 +62,29 @@ class VideoReceiver:
         while not self._stopped.is_set():
             try:
                 self._read_stream()
-            except (OSError, _BadStream, ValueError):
+            except (OSError, http.client.HTTPException, _BadStream, ValueError):
                 pass
             self._stopped.wait(RETRY_PAUSE_S)
 
     def _read_stream(self) -> None:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        with self._lock:
-            if self._stopped.is_set():
-                sock.close()
-                return
-            self._sock = sock
+        connection = http.client.HTTPConnection(self._host, self._port, timeout=CONNECT_TIMEOUT_S)
         try:
-            sock.settimeout(CONNECT_TIMEOUT_S)
-            sock.connect((self._host, self._port))
-            request = f"GET {self._path} HTTP/1.1\r\nHost: {self._host}\r\nConnection: close\r\n\r\n"
-            sock.sendall(request.encode())
-            with sock.makefile("rb") as stream:
-                self._expect_ok(stream, sock)
-                while True:
-                    self._read_image(stream, sock)
+            connection.connect()
+            sock = connection.sock
+            with self._lock:
+                if self._stopped.is_set():
+                    return
+                self._sock = sock
+            connection.request("GET", self._path)
+            response = connection.getresponse()
+            if response.status != 200:
+                raise _BadStream
+            while True:
+                self._read_image(response, sock)
         finally:
             with self._lock:
                 self._sock = None
-            sock.close()
+            connection.close()
 
     def _line(self, stream, sock: socket.socket, deadline: float) -> bytes:
         sock.settimeout(max(0.01, deadline - time.monotonic()))
@@ -92,13 +92,6 @@ class VideoReceiver:
         if not line.endswith(b"\n") or len(line) > MAX_LINE_BYTES:
             raise _BadStream
         return line.strip()
-
-    def _expect_ok(self, stream, sock: socket.socket) -> None:
-        deadline = time.monotonic() + self._silence_s
-        if b" 200" not in self._line(stream, sock, deadline)[:12]:
-            raise _BadStream
-        while self._line(stream, sock, deadline):
-            pass
 
     def _read_image(self, stream, sock: socket.socket) -> None:
         deadline = time.monotonic() + self._silence_s
