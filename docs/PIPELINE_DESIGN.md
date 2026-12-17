@@ -181,7 +181,8 @@ The times are starting values for testing.
 
 **Behaviour**
 
-- When the window loses focus, all keys count as released and the rover stops.
+- When the window loses focus, all keys count as released and the rover stops, also in Auto.
+- STOP always works. Without a connection, the page sends it as soon as the connection is back.
 - The page sends only speed, angle, mode and STOP to the controller. It never talks to the rover.
 - Smooth steering follows `applySmoothSteer` from [carphysics2d](https://github.com/spacejack/carphysics2d) (MIT licence). Its copyright note stays with the copied code.
 
