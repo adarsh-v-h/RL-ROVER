@@ -3,8 +3,8 @@ import threading
 import time
 
 import pytest
-from app.video_receiver import VideoReceiver
 
+from app.video_receiver import VideoReceiver
 from fakes.camera import FakeCamera
 
 JPEGS = [b"\xff\xd8" + bytes([i]) * (500 + i) + b"\xff\xd9" for i in range(5)]
@@ -217,6 +217,35 @@ def test_does_not_hammer_a_camera_that_closes_at_once(receive):
         receive(f"http://127.0.0.1:{server.server_port}/stream")
         time.sleep(1.5)
         assert 2 <= server.connections <= 9
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("size", [1, 7, 100, 1448, 100_000])
+def test_chunks_may_be_cut_anywhere(receive, size):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace;boundary=frame")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            data = b"".join(part(body, number=n) for n, body in enumerate(JPEGS, 1))
+            pieces = [data[i : i + size] for i in range(0, len(data), size)]
+            self.wfile.write(b"".join(b"%X\r\n%s\r\n" % (len(p), p) for p in pieces) + b"0\r\n\r\n")
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        images, _ = receive(f"http://127.0.0.1:{server.server_port}/stream")
+        assert wait_for(lambda: len(images) >= len(JPEGS))
+        assert [i.jpeg for i in images[: len(JPEGS)]] == JPEGS
     finally:
         server.shutdown()
         server.server_close()

@@ -97,7 +97,7 @@ Example: speed 30 and angle 30 give left 30% and right 10%, which is motor power
 - In Stopped it keeps sending stop every 50 ms.
 - It sends one command at a time and never queues. If there is no reply in 200 ms, the command counts as lost and the newest one is sent.
 - Stop is motor power 0 for both wheels, sent without waiting for the next 50 ms turn.
-- It calls `POST /auto/stop` when the program starts and each time a person leaves Stopped, so the rover's own auto mode does not refuse our commands.
+- With the rover's older code, it calls `POST /auto/stop` at the start and after each refused command, so the rover's own auto mode does not refuse our commands. With our code it never calls it, because there it counts as a stop on the dashboard.
 
 **Results**
 
