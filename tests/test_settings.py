@@ -43,6 +43,7 @@ def test_file_changes_only_the_names_it_has(tmp_path):
         ("max_image_age_s = 0", "max_image_age_s"),
         ("page_silence_s = -0.1", "page_silence_s"),
         ("min_free_gb = -1", "min_free_gb"),
+        ("blocked_limit_s = 0", "blocked_limit_s"),
         ("command_interval_s = 0", "command_interval_s"),
         ("reply_timeout_s = 0", "reply_timeout_s"),
         ("decision_life_s = 0", "decision_life_s"),

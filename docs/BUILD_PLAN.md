@@ -82,6 +82,7 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 | `page_silence_s` | 0.3 | above 0 |
 | `restart_limit_s` | 1.0 | above 0 |
 | `drop_window_s` | 5.0 | above 0 |
+| `blocked_limit_s` | 5.0 | above 0 |
 | `max_rover_timeout_ms` | 300 | above 0 |
 | `recordings_dir` | `recordings` | |
 | `min_free_gb` | 2.0 | 0 or more |
@@ -177,3 +178,75 @@ How the fake rover behaves:
 - `stop()` sends a last stop to the rover when it can, and returns within 2 seconds. A second `stop()` does nothing.
 
 New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `/api/drive` with a connection for each command, for the rover's older code; it calls `POST /auto/stop` at the start and again after each refused command. `command_interval_s` is 0.05, `reply_timeout_s` is 0.2, `decision_life_s` is 0.2, all above 0.
+
+## Controller, `app/controller.py`
+
+`Controller(settings, on_drop, now=time.time)` has no thread and no network. Other threads call its inputs at any time. `main.py` calls `decide()` about every 20 ms and hands the result to the rover link. Nothing in it depends on how often `decide()` is called. Every input and output is safe to call from any thread at the same time. `on_drop` is called from the thread whose call ended the drop, and no lock is held during it.
+
+| Input | When |
+|---|---|
+| `press_stop()` | STOP button or space |
+| `choose_mode(mode)` | The person picks `manual` or `auto`. Returns `None`, or the reason why it was refused. Any other word raises `ValueError` |
+| `person(speed, angle, presses)` | Every message of the web page, also when no key is held. `presses` counts how often a drive key went from up to down since the page was loaded. A key that repeats while it is held counts once |
+| `image(received_at)` | Every image |
+| `model(answer)` | Every `ModelAnswer` |
+| `sent(sent)` | Every `Sent` from the rover link |
+| `rover_moved(by)` | The rover changed its motors by itself |
+| `rover_timeout(ms)` | What the rover said about its own timeout, or `None` when it is not connected |
+
+| Output | Meaning |
+|---|---|
+| `decide()` | The `Decision` for right now |
+| `state()` | A frozen `State(mode, reason, video_ok, rover_ok)`, defined in this file. `mode` and `reason` are those of the decision that `decide()` would give right now |
+| `close()` | The program ends: an open drop is reported with `ended_at` `None` |
+| `on_drop(drop)` | Called once for each finished drop |
+
+**Modes**
+
+- The start is `stopped` with the reason `program_start`. In `stopped`, every decision is `Command(0, 0, True)` with the reason of that stop. It is decided by `person` when the reason is `stop_pressed`, and by `controller` for every other reason.
+- `press_stop()` goes to `stopped` from every mode, with the reason `stop_pressed`, also when it is already `stopped` for another reason. Nothing else changes the reason of a stop.
+- `manual` can always be chosen. `auto` is refused with `rover_timeout_unknown` when the rover's timeout is not known, with `rover_timeout_long` when it is above `max_rover_timeout_ms`, and with `no_video` when the newest image is older than `max_image_age_s` or there is none. They are checked in this order. After a refusal nothing changes.
+- Choosing the mode that is already active changes nothing. Any other choice starts the mode fresh: answers and problems from before do not count.
+
+**Manual**
+
+- After `manual` is chosen, the decision is `Command(0, 0, True)` by `controller` with the reason `waiting_for_key`, until `presses` is higher than its last value before the choice. A lower value than before means that the page was loaded again: the wait starts again from that value. When there was no message before the choice, the first message only sets the value. It is never a key press.
+- Then the decision is the person's newest speed and angle, by `person`, with the reason `normal`. No key held is speed 0, angle 0, and not a stop.
+- Speed is cut to -100 to 100, and angle to -90 to 90.
+
+**Auto**
+
+- The decision is the newest model answer, by `model`, with the reason `normal` and its `image_number`. Speed is cut to 0 to `auto_max_speed`, and angle to -90 to 90.
+- Only answers whose image arrived after `auto` was chosen count. Until the first one, the decision is `Command(0, 0, True)` by `controller` with the reason `waiting_for_model`.
+- A higher `presses` than in the message before switches to `manual`, and this press already counts, so the rover follows the person at once. The first message ever is never a key press. This switch is not a fresh start: running problems, their times and the sum below stay. Only the model's answers stop counting.
+- Answers that are `blocked` without a break for more than `blocked_limit_s` (new setting, 5.0, above 0) go to `stopped` with the reason `blocked`. The time counts from `answered_at` of the first of them to now.
+
+**Problems, in Manual and Auto**
+
+| Problem | Begins when | Counts from | Reason | In |
+|---|---|---|---|---|
+| The page is silent | No `person` message for more than `page_silence_s` | The last message | `page_silent` | both |
+| The rover is silent | No `accepted` command for more than 0.3 s | `replied_at` of the last accepted one | `rover_silent` | both |
+| The image is too old | The image of the newest answer arrived more than `max_image_age_s` ago | `image_received_at` of that answer | `image_too_old` | Auto |
+
+- Without such an event since the mode was chosen, the time counts from the choice.
+- While a problem lasts, the decision is `Command(0, 0, True)` by `controller` with its reason. With several at once, the order of the table decides. A problem's reason comes before `waiting_for_key` and `waiting_for_model`.
+- When it ends in time, driving continues by itself. In Manual this needs no new key press.
+- A problem that lasts more than `restart_limit_s`, counted as in the table, goes to `stopped` with its reason. This comes before `repeated_drops`: a single problem over the limit always stops with its own reason. When two pass the limit in the same moment, the order of the table decides.
+- The time of a problem runs from its "Counts from" moment to the event that ends it, so every problem counts at least its "Begins when" time. A gap that never became a problem counts nothing. When these times inside the last `drop_window_s` add up to more than `restart_limit_s`, the mode goes to `stopped` with the reason `repeated_drops`. Time with two problems counts once. Choosing a mode starts this sum from zero.
+- A gap is judged when the event that ends it arrives, not only in `decide()`. A gap that is already over when `decide()` runs still counts: for the stop after `restart_limit_s`, for the sum and for the drop record.
+
+**At once to `stopped`, from Manual and Auto**
+
+- A `refused` command that was sent after the mode was chosen: `rover_refused`.
+- `rover_moved("dashboard")`: `dashboard_stop`. `rover_moved` with any other value changes nothing.
+- In Auto, a rover timeout above the limit: `rover_timeout_long`. `None` changes nothing, because a lost link is covered by `rover_silent`.
+
+**Drops**
+
+Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than 0.3 s. Neither counts before the first image or the first accepted command since the program started.
+
+- A drop starts when one of them is lost; `started_at` is the last good moment of the first one. It ends when both are good again; `ended_at` is the moment of the event that did this.
+- `lost` is `both` when both were lost at any time in it. `action` is `stopped` when the mode went to `stopped` during it because of `rover_silent`, `image_too_old` or `repeated_drops`, and `continued` otherwise.
+
+`state()`: `video_ok` and `rover_ok` are true when there was an image or an accepted command and it is not lost.
