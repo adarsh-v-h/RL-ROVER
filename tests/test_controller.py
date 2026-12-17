@@ -683,3 +683,13 @@ def test_after_close_no_drop_is_reported():
     world.controller.decide()
     world.controller.close()
     assert world.drops == []
+
+
+def test_the_state_tells_the_speed_of_the_command():
+    world = World()
+    assert world.controller.state().speed == 0
+    world.auto()
+    assert world.controller.state().speed == 30
+    world.controller.press_stop()
+    assert world.controller.state().speed == 0
+    assert World().manual(speed=-20).controller.state().speed == -20

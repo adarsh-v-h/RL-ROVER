@@ -114,6 +114,7 @@ def test_state_comes_at_once_and_ten_times_a_second(site):
             "video_ok": False,
             "rover_ok": True,
             "warning": "disk_full",
+            "speed": 0,
         }
         assert time.monotonic() - began < 0.5
         for _ in range(10):
