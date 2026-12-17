@@ -23,7 +23,7 @@ def room(width=320, height=240):
     rows, columns = np.mgrid[0:height, 0:width]
     floor = rows > height * 0.5
     shade = np.where(floor, 60 + 120 * (rows / height), 210.0)
-    tiles = floor & (((columns - width / 2) / (rows - height * 0.45 + 1) * 4).astype(int) % 2 == 0)
+    tiles = floor & (((columns - width / 2) / np.maximum(rows - height * 0.45, 1) * 4).astype(int) % 2 == 0)
     image = np.stack([shade - 25 * tiles] * 3, 2)
     top, bottom, left, right = (int(v) for v in (height * 0.35, height * 0.9, width * 0.1, width * 0.35))
     image[top:bottom, left:right] = (40, 50, 90)
