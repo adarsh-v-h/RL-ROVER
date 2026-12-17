@@ -11,9 +11,19 @@ from app.settings import load_settings
 GROUP = 100
 
 
+def _only_copy(folder: Path, number: int, jxl: Path) -> tuple[int, str] | None:
+    try:
+        imagecodecs.jpegxl_decode_jpeg(jxl.read_bytes())
+    except Exception:
+        return None
+    return number, jxl.relative_to(folder).as_posix()
+
+
 def _compress_one(folder: Path, number: int, file: str) -> tuple[int, str] | None:
     jpg = folder / file
     jxl = jpg.with_suffix(".jxl")
+    if not jpg.exists():
+        return _only_copy(folder, number, jxl)
     try:
         original = jpg.read_bytes()
         encoded = imagecodecs.jpegxl_encode_jpeg(original)

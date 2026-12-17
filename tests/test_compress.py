@@ -178,3 +178,16 @@ def test_the_command_compresses_the_drives_of_the_settings(tmp_path):
     assert done.returncode == 0, done.stderr
     assert folder.name in done.stdout
     assert files(folder) == ["images/000001.jxl"]
+
+
+def test_the_only_copy_is_never_deleted(tmp_path):
+    jpegs = [photo(1), photo(2)]
+    folder = drive(tmp_path, jpegs)
+    compress_drive(folder)
+    with contextlib.closing(sqlite3.connect(folder / "drive.db")) as db, db:
+        db.execute("UPDATE images SET file = replace(file, '.jxl', '.jpg')")
+    (folder / "images/000002.jxl").write_bytes(b"damaged")
+    assert compress_drive(folder) == (1, 1)
+    assert files(folder) == ["images/000001.jxl", "images/000002.jpg"]
+    assert read_image(folder, "images/000001.jxl") == jpegs[0]
+    assert (folder / "images/000002.jxl").read_bytes() == b"damaged"

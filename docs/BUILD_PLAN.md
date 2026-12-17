@@ -385,6 +385,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 - For each `images/NNN.jpg`: write `images/NNN.jxl`, read it back from the disk, turn it back into the JPEG and compare all bytes. Only when they are equal, `file` in its row becomes the `.jxl` path, and after that the JPEG is deleted. Images may share one database change in groups of up to 100; then all their JPEGs are deleted after it. The `.jxl` is flushed with `os.fsync` before the change, and the database is opened with `synchronous=FULL`, so a power cut loses nothing either. It uses `jpegxl_encode_jpeg` and `jpegxl_decode_jpeg` of `imagecodecs`.
 - An image that cannot be turned into JPEG XL, or that does not come back exactly, stays as it is, with no `.jxl` beside it.
 - It can be interrupted at any moment and run again: no image is ever lost, the database never names a file that does not exist, and the next run finishes the work and leaves no half files behind.
+- When a row names a JPEG that is missing, the `.jxl` beside it is the only copy. It is never deleted, and the row then names it, when it can be turned back into a JPEG.
 - A folder that is already done is fast, because nothing is compressed twice.
 - It uses all processor cores with a thread pool in the same process, never with child processes. It calls the two functions through the module, as `imagecodecs.jpegxl_encode_jpeg(...)`, and deletes files in the same process.
 - `python -m app.compress` does it for the `recordings_dir` of the settings and prints one line for each drive.
