@@ -212,7 +212,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 - After `manual` is chosen, the decision is `Command(0, 0, True)` by `controller` with the reason `waiting_for_key`, until `presses` is higher than its last value before the choice. A lower value than before means that the page was loaded again: the wait starts again from that value. When there was no message before the choice, the first message only sets the value. It is never a key press.
 - Then the decision is the person's newest speed and angle, by `person`, with the reason `normal`. No key held is speed 0, angle 0, and not a stop.
-- Speed is cut to -100 to 100, and angle to -90 to 90.
+- Speed is cut to -100 to 100, and angle to -90 to 90. In both modes, a speed or angle that is not a finite number counts as 0.
 
 **Auto**
 
@@ -232,7 +232,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 - Without such an event since the mode was chosen, the time counts from the choice.
 - While a problem lasts, the decision is `Command(0, 0, True)` by `controller` with its reason. With several at once, the order of the table decides. A problem's reason comes before `waiting_for_key` and `waiting_for_model`.
 - When it ends in time, driving continues by itself. In Manual this needs no new key press.
-- A problem that lasts more than `restart_limit_s`, counted as in the table, goes to `stopped` with its reason. This comes before `repeated_drops`: a single problem over the limit always stops with its own reason. When two pass the limit in the same moment, the order of the table decides.
+- A problem that lasts more than `restart_limit_s`, counted as in the table, goes to `stopped` with its reason. This comes before `repeated_drops`: a single problem over the limit always stops with its own reason. When two are over the limit, the one that passed it first decides, and the order of the table when they are equal.
 - The time of a problem runs from its "Counts from" moment to the event that ends it, so every problem counts at least its "Begins when" time. A gap that never became a problem counts nothing. When these times inside the last `drop_window_s` add up to more than `restart_limit_s`, the mode goes to `stopped` with the reason `repeated_drops`. Time with two problems counts once. Choosing a mode starts this sum from zero.
 - A gap is judged when the event that ends it arrives, not only in `decide()`. A gap that is already over when `decide()` runs still counts: for the stop after `restart_limit_s`, for the sum and for the drop record.
 
@@ -246,6 +246,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than 0.3 s. Neither counts before the first image or the first accepted command since the program started.
 
+- `close()` is called last, after every other part has stopped.
 - A drop starts when one of them is lost; `started_at` is the last good moment of the first one. It ends when both are good again; `ended_at` is the moment of the event that did this.
 - `lost` is `both` when both were lost at any time in it. `action` is `stopped` when the mode went to `stopped` during it because of `rover_silent`, `image_too_old` or `repeated_drops`, and `continued` otherwise.
 

@@ -529,3 +529,110 @@ def test_blocked_time_from_before_does_not_count():
     assert world.controller.choose_mode("auto") is None
     world.step(4)
     assert world.last.mode == "auto"
+
+
+@pytest.mark.parametrize("broken", [float("nan"), float("inf"), float("-inf")])
+def test_a_value_that_is_no_number_never_drives(broken):
+    world = World().manual()
+    world.speed = broken
+    assert world.step().command == Command(0, 10, False)
+    world.speed, world.angle = 20, broken
+    assert world.step().command == Command(20, 0, False)
+    world = World().auto()
+    world.answer = (broken, broken, False)
+    assert world.step().command == Command(0, 0, False)
+
+
+def test_a_drop_that_is_over_before_anybody_looks_is_recorded():
+    world = World()
+    world.step(1)
+    good = world.time
+    world.time += 1.2
+    world.reply()
+    assert world.drops == []
+    world.controller.image(world.time)
+    (drop,) = world.drops
+    assert (drop.started_at, drop.lost, drop.action) == (good, "both", "continued")
+    assert drop.ended_at == pytest.approx(good + 1.2)
+
+
+def test_silence_of_the_rover_counts_from_its_answer():
+    world = World().manual()
+    world.time += 0.25
+    answered = world.time - 0.2
+    world.controller.person(50, 10, world.presses)
+    world.controller.sent(Sent(world.last, answered, 0, 0, "accepted", answered, 0, 0))
+    assert world.controller.decide().reason == "normal"
+    world.time += 0.15
+    world.controller.person(50, 10, world.presses)
+    assert world.controller.decide().reason == "rover_silent"
+
+
+def test_the_age_of_an_image_counts_from_its_arrival():
+    world = World().auto()
+    world.model = False
+    world.step(0.2)
+    late = ModelAnswer(99, world.time - 0.2, world.time, 200, 30, 0, False)
+    world.controller.model(late)
+    assert world.step(0.25).reason == "normal"
+    assert world.step(0.1).reason == "image_too_old"
+
+
+def test_taking_over_from_auto_does_not_forget_the_problems():
+    world = World().auto()
+    world.lose("rover", 0.6)
+    world.step(0.2)
+    world.hold(50, 10)
+    assert world.step().mode == "manual"
+    world.lose("rover", 0.5)
+    assert world.stopped_by("repeated_drops")
+
+
+def test_a_problem_is_told_before_the_waiting():
+    world = World()
+    world.step(0.5)
+    world.rover = False
+    world.controller.choose_mode("manual")
+    assert world.step(0.2).reason == "waiting_for_key"
+    assert world.step(0.3).reason == "rover_silent"
+
+
+def test_a_drop_during_which_the_person_stops_did_not_stop_the_rover():
+    world = World().manual()
+    world.rover = False
+    world.step(0.5)
+    world.controller.press_stop()
+    world.rover = True
+    world.step()
+    assert [(d.lost, d.action) for d in world.drops] == [("commands", "continued")]
+
+
+def test_the_drop_that_was_one_too_many_is_recorded_as_the_stop():
+    world = World().manual()
+    for _ in range(3):
+        world.lose("rover", 0.4)
+        world.step(0.4)
+    assert [d.action for d in world.drops] == ["continued", "continued", "stopped"]
+
+
+def test_old_answers_are_forgotten_when_auto_starts_again():
+    world = World().auto()
+    world.controller.press_stop()
+    world.model = False
+    world.step(0.1)
+    assert world.controller.choose_mode("auto") is None
+    assert world.step(0.1) == Decision(STOP, "auto", "controller", "waiting_for_model")
+
+
+def test_the_listener_may_ask_the_controller():
+    world = World()
+    seen = []
+    world.controller = Controller(
+        world.settings, lambda drop: seen.append(world.controller.state()), now=lambda: world.time
+    )
+    world.step(1)
+    world.lose("rover", 0.5)
+    world.step()
+    world.lose("video", 1)
+    world.step()
+    assert len(seen) == 2
