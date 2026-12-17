@@ -25,10 +25,12 @@ constexpr uint32_t MOTOR_CHECK_MS = 10;
 // Motor power, 0 to 255, used when a request names none.
 constexpr int START_SPEED = 170;
 
-// Laptop WebSocket. A laptop that misses two pings is gone.
+// Laptop WebSocket. A laptop that answers neither of two pings is gone, after about 2 seconds.
+// PONG_WAIT_MS must stay below PING_EVERY_MS, or the library never drops anyone.
 constexpr uint16_t LAPTOP_PORT = 81;
-constexpr uint32_t PING_EVERY_MS = 500;
-constexpr uint32_t PONG_WAIT_MS = 600;
+constexpr uint32_t PING_EVERY_MS = 1000;
+constexpr uint32_t PONG_WAIT_MS = 800;
+static_assert(PONG_WAIT_MS < PING_EVERY_MS);
 constexpr uint8_t MISSED_PONGS = 2;
 
 // Math model in shadow.
