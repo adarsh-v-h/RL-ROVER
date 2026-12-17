@@ -19,7 +19,7 @@ How the design in [PIPELINE_DESIGN.md](PIPELINE_DESIGN.md) is built: ten steps, 
 
 ## Shared types, `app/types.py`
 
-Frozen dataclasses. Times are seconds since 1970. Every part that needs the time takes a `now` function, so tests control the clock.
+Frozen dataclasses. Times are seconds since 1970. Every part that needs the time takes a `now` function, so tests control the clock. The types only hold values and check nothing. Fields that may be `None` have `None` as their default and come last; all others are required, in the order shown.
 
 | Type | Fields |
 |---|---|
@@ -28,8 +28,8 @@ Frozen dataclasses. Times are seconds since 1970. Every part that needs the time
 | `Decision` | `command`, `mode`, `decided_by`, `reason`, `image_number` (may be `None`) |
 | `Sent` | `decision`, `sent_at`, `left_power`, `right_power`, `result`, `replied_at`, `reply_left`, `reply_right` (the last three may be `None`) |
 | `ModelAnswer` | `image_number`, `image_received_at`, `answered_at`, `took_ms`, `speed`, `angle`, `blocked` |
-| `ShadowAnswer` | `received_at`, `camera_number`, `decision`, `score_left`, `score_centre`, `score_right`, `confidence` |
-| `Drop` | `started_at`, `ended_at`, `lost`, `action` |
+| `ShadowAnswer` | `received_at`, `decision`, `score_left`, `score_centre`, `score_right`, `confidence`, `camera_number` (the last may be `None`) |
+| `Drop` | `started_at`, `lost`, `action`, `ended_at` (the last may be `None`) |
 
 The allowed words for `mode`, `decided_by`, `result`, `decision`, `lost` and `action` are the ones in [DB_DESIGN.md](DB_DESIGN.md).
 
@@ -65,14 +65,16 @@ A stop on the rover's dashboard holds for 500 ms: the rover ignores driving comm
 
 ## Settings, `app/settings.py`
 
-`load_settings(path=None)` returns a frozen `Settings`. Without a path, or for a name missing in the file, the default is used. The file is TOML. An unknown name or a value outside its limits raises `ValueError` with the name in the message.
+`load_settings(path=None)` returns a frozen dataclass `Settings`. Without a path, or for a name missing in the file, the default is used. The file is TOML. A path that does not exist raises `FileNotFoundError`. An unknown name, a value of the wrong type or a value outside its limits raises `ValueError` with the name in the message.
+
+The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whole numbers. The `_s` and `_gb` values may be whole or decimal. `swap_sides` is true or false, and true or false is never accepted as a number. The folders are text, relative to the repo root.
 
 | Name | Default | Limits |
 |---|---|---|
 | `camera_stream_url` | `http://192.168.4.50/stream` | |
 | `rover_http_url` | `http://192.168.4.1` | |
 | `rover_ws_url` | `ws://192.168.4.1:81/` | |
-| `min_power`, `max_power` | 65, 190 | 0 to 255, and min below max |
+| `min_power`, `max_power` | 65, 190 | 0 to 255, and min below max (the message names both) |
 | `forward_sign` | 1 | 1 or -1 |
 | `swap_sides` | false | |
 | `auto_max_speed` | 40 | 0 to 100 |
@@ -84,3 +86,8 @@ A stop on the rover's dashboard holds for 500 ms: the rover ignores driving comm
 | `recordings_dir` | `recordings` | |
 | `min_free_gb` | 2.0 | 0 or more |
 | `model_dir` | `models/depth-anything-v2-small` | |
+
+## Project and model files
+
+- `pyproject.toml` at the repo root, Python 3.13, managed with `uv` and a committed `uv.lock`. Tests run with `uv run pytest` from the repo root. The marker `model` is for tests that need the model files.
+- `uv run python -m app.model_files` downloads Depth Anything V2 Small into `model_dir`: the weights, the model settings and the image processor settings, at one fixed revision. A second run changes nothing. A file that does not match its known SHA-256 is an error. `models/` is not in git.

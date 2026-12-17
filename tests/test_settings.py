@@ -17,11 +17,12 @@ def test_defaults_match_the_rover_as_built():
     assert s.rover_http_url == "http://192.168.4.1"
     assert s.rover_ws_url == "ws://192.168.4.1:81/"
     assert (s.min_power, s.max_power) == (65, 190)
-    assert (s.forward_sign, s.swap_sides) == (1, False)
+    assert s.forward_sign == 1 and s.swap_sides is False
     assert s.auto_max_speed == 40
     assert (s.max_image_age_s, s.page_silence_s, s.restart_limit_s, s.drop_window_s) == (0.5, 0.3, 1.0, 5.0)
     assert s.max_rover_timeout_ms == 300
     assert s.min_free_gb == 2.0
+    assert (s.recordings_dir, s.model_dir) == ("recordings", "models/depth-anything-v2-small")
 
 
 def test_file_changes_only_the_names_it_has(tmp_path):
@@ -43,11 +44,31 @@ def test_file_changes_only_the_names_it_has(tmp_path):
         ("page_silence_s = -0.1", "page_silence_s"),
         ("min_free_gb = -1", "min_free_gb"),
         ('min_power = "high"', "min_power"),
+        ("min_power = 65.5", "min_power"),
+        ("min_power = true", "min_power"),
+        ("swap_sides = 1", "swap_sides"),
+        ("recordings_dir = 5", "recordings_dir"),
+        ("forward_sign = 2", "forward_sign"),
+        ("auto_max_speed = -1", "auto_max_speed"),
+        ("page_silence_s = 0", "page_silence_s"),
+        ("restart_limit_s = 0", "restart_limit_s"),
+        ("drop_window_s = 0", "drop_window_s"),
+        ("max_rover_timeout_ms = 0", "max_rover_timeout_ms"),
     ],
 )
 def test_a_wrong_setting_is_refused_by_name(tmp_path, text, name):
     with pytest.raises(ValueError, match=name):
         load_settings(write(tmp_path, text))
+
+
+def test_edge_values_and_whole_seconds_are_allowed(tmp_path):
+    text = (
+        "min_power = 0\nmax_power = 255\nauto_max_speed = 100\n"
+        "min_free_gb = 0\nforward_sign = -1\nrestart_limit_s = 1\n"
+    )
+    s = load_settings(write(tmp_path, text))
+    assert (s.min_power, s.max_power, s.auto_max_speed) == (0, 255, 100)
+    assert (s.min_free_gb, s.forward_sign, s.restart_limit_s) == (0, -1, 1)
 
 
 def test_a_missing_file_is_an_error(tmp_path):
@@ -57,4 +78,4 @@ def test_a_missing_file_is_an_error(tmp_path):
 
 def test_settings_cannot_change_while_driving():
     with pytest.raises(dataclasses.FrozenInstanceError):
-        load_settings().min_power = 10
+        load_settings().min_power = 10  # type: ignore[misc]
