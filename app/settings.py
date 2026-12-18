@@ -1,0 +1,74 @@
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    camera_stream_url: str = "http://192.168.4.50/stream"
+    rover_http_url: str = "http://192.168.4.1"
+    rover_ws_url: str = "ws://192.168.4.1:81/"
+    min_power: int = 65
+    max_power: int = 190
+    forward_sign: int = 1
+    swap_sides: bool = False
+    auto_max_speed: int = 40
+    max_image_age_s: float = 0.5
+    page_silence_s: float = 0.3
+    restart_limit_s: float = 1.0
+    drop_window_s: float = 5.0
+    max_rover_timeout_ms: int = 300
+    recordings_dir: str = "recordings"
+    min_free_gb: float = 2.0
+    model_dir: str = "models/depth-anything-v2-small"
+
+
+def _check(name: str, value, default) -> None:
+    kind = type(default)
+    ok = isinstance(value, (int, float)) if kind is float else isinstance(value, kind)
+    if kind is not bool and isinstance(value, bool):
+        ok = False
+    if not ok:
+        raise ValueError(f"{name}: expected {kind.__name__}, got {value!r}")
+
+
+def _in_range(name: str, ok: bool, rule: str) -> None:
+    if not ok:
+        raise ValueError(f"{name}: {rule}")
+
+
+def load_settings(path: str | Path | None = None) -> Settings:
+    if path is None:
+        return Settings()
+    with open(path, "rb") as file:
+        raw = tomllib.load(file)
+    defaults = Settings()
+    known = {f.name for f in fields(Settings)}
+    for name, value in raw.items():
+        if name not in known:
+            raise ValueError(f"{name}: unknown setting")
+        _check(name, value, getattr(defaults, name))
+    settings = Settings(**raw)
+    _validate(settings)
+    return settings
+
+
+def _validate(s: Settings) -> None:
+    _in_range("min_power", 0 <= s.min_power <= 255, "must be 0 to 255")
+    _in_range("max_power", 0 <= s.max_power <= 255, "must be 0 to 255")
+    _in_range(
+        "min_power/max_power",
+        s.min_power < s.max_power,
+        f"min_power ({s.min_power}) must be below max_power ({s.max_power})",
+    )
+    _in_range("forward_sign", s.forward_sign in (1, -1), "must be 1 or -1")
+    _in_range("auto_max_speed", 0 <= s.auto_max_speed <= 100, "must be 0 to 100")
+    for name in (
+        "max_image_age_s",
+        "page_silence_s",
+        "restart_limit_s",
+        "drop_window_s",
+        "max_rover_timeout_ms",
+    ):
+        _in_range(name, getattr(s, name) > 0, "must be above 0")
+    _in_range("min_free_gb", s.min_free_gb >= 0, "must be 0 or more")

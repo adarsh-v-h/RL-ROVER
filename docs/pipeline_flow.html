@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rover pipeline flow</title>
+<meta name="claude:search" content="Flow diagram of a rover control pipeline, from camera images to motor commands. Buttons switch between manual, auto, stop pressed and video lost, and the active path lights up. A dotted path shows the rover's own math model running in shadow. Lists the six parts, the job of each one and the open decisions. Clean white page with a vertical flowchart.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#16181d,#f1f2f4);--soft:light-dark(#5b616e,#a9afbb);--line:light-dark(#c9cdd5,#444a55);--box:light-dark(#f5f6f8,#1e2024);--go:light-dark(#0b5fff,#76a6ff);--stop:light-dark(#cf2318,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:clamp(24px,4vw,48px) max(16px,4vw)}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:20px;line-height:1.25;margin:32px 0 8px}
+p{margin:0 0 12px;max-width:65ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px clamp(24px,5vw,64px);margin-top:24px}
+.modes{display:flex;flex-wrap:wrap;gap:8px}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+figure{margin:0;overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:540px;max-width:700px}
+svg text{fill:var(--ink);font-size:17px;font-weight:600;text-anchor:middle}
+svg .sub{fill:var(--soft);font-size:14px;font-weight:400}
+svg .tag{fill:var(--soft);font-size:15px;font-weight:400}
+svg rect{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+.edge path{fill:none;stroke:var(--line);stroke-width:2}
+.edge polygon{fill:var(--line)}
+.edge.on path{stroke:var(--go);stroke-width:3.5;stroke-dasharray:9 6;animation:run 1.4s linear infinite}
+.edge.on polygon{fill:var(--go)}
+.edge.on .tag{fill:var(--ink)}
+svg.halt .edge.on path{stroke:var(--stop)}
+svg.halt .edge.on polygon{fill:var(--stop)}
+.edge.shadow.on path{stroke:var(--soft);stroke-dasharray:2 6}
+.edge.shadow.on polygon{fill:var(--soft)}
+svg.halt .edge.shadow.on path{stroke:var(--soft)}
+svg.halt .edge.shadow.on polygon{fill:var(--soft)}
+@keyframes run{to{stroke-dashoffset:-30}}
+#now{font-size:18px;min-height:5.2em;margin:16px 0 0}
+#now b{display:block}
+ol,ul{margin:0;padding-left:1.4em}
+li{margin-bottom:8px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}#now{min-height:0}}
+@media(prefers-reduced-motion:reduce){.edge.on path{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Rover pipeline flow</h1>
+<p>Images come in from the camera, and one drive command goes out to the motors. Pick a situation to see which path is used.</p>
+<div class="modes" id="modes">
+<button type="button" data-mode="manual" aria-pressed="false">Manual</button>
+<button type="button" data-mode="auto" aria-pressed="true">Auto</button>
+<button type="button" data-mode="stop" aria-pressed="false">STOP pressed</button>
+<button type="button" data-mode="lost" aria-pressed="false">Video lost in auto</button>
+</div>
+
+<div class="grid">
+<figure>
+<svg id="flow" viewBox="30 0 700 692" role="img" aria-label="Camera images go to the video receiver, then to the model and the web page. The controller picks one of them and sends one command through the rover link to the motors. The rover replies to each command. The recorder saves the images, the decisions and the replies. The rover's math model runs in shadow and its decisions are stored for comparison.">
+<g class="edge" data-e="cam"><path d="M300 64V104"/><polygon points="293,102 307,102 300,114"/><text class="tag" x="314" y="94" style="text-anchor:start">JPEG images, 20-25 a second</text></g>
+<g class="edge" data-e="toModel"><path d="M300 178V216H145V248"/><polygon points="138,246 152,246 145,258"/><text class="tag" x="212" y="208">newest image</text></g>
+<g class="edge" data-e="toWeb"><path d="M300 178V216H455V248"/><polygon points="448,246 462,246 455,258"/><text class="tag" x="388" y="208">live video</text></g>
+<g class="edge" data-e="modelOut"><path d="M145 322V434H180"/><polygon points="178,427 178,441 190,434"/><text class="tag" x="155" y="366" style="text-anchor:start">speed, angle</text></g>
+<g class="edge" data-e="webOut"><path d="M455 322V434H420"/><polygon points="422,427 422,441 410,434"/><text class="tag" x="445" y="366" style="text-anchor:end">speed, angle,</text><text class="tag" x="445" y="386" style="text-anchor:end">mode, STOP</text></g>
+<g class="edge" data-e="ctl"><path d="M300 466V506"/><polygon points="293,504 307,504 300,516"/><text class="tag" id="ctlTag" x="314" y="496" style="text-anchor:start">speed, angle</text></g>
+<g class="edge" data-e="link"><path d="M300 580V620"/><polygon points="293,618 307,618 300,630"/><text class="tag" id="linkTag" x="314" y="610" style="text-anchor:start">left, right</text></g>
+<g class="edge" data-e="recImg"><path d="M410 147H580V506"/><polygon points="573,504 587,504 580,516"/><text class="tag" x="424" y="138" style="text-anchor:start">images to save</text></g>
+<g class="edge" data-e="recCmd"><path d="M408 456H490V506"/><polygon points="483,504 497,504 490,516"/><text class="tag" x="502" y="496" style="text-anchor:start">decisions</text></g>
+<g class="edge shadow" data-e="shadow"><path d="M410 34H458"/><polygon points="456,27 456,41 468,34"/><path d="M640 64V506"/><polygon points="633,504 647,504 640,516"/><text class="tag" x="652" y="286" style="text-anchor:start">compared</text><text class="tag" x="652" y="306" style="text-anchor:start">first, not</text><text class="tag" x="652" y="326" style="text-anchor:start">driving yet</text></g>
+<g class="edge" data-e="reply"><path d="M262 632V592"/><polygon points="255,594 269,594 262,582"/><text class="tag" x="250" y="612" style="text-anchor:end">reply</text></g>
+<g class="edge" data-e="recReply"><path d="M410 566H430V606H523V592"/><polygon points="516,594 530,594 523,582"/><text class="tag" x="438" y="626" style="text-anchor:start">rover's replies</text></g>
+
+<rect x="190" y="4" width="220" height="60" rx="8"/><text x="300" y="30">Camera</text><text class="sub" x="300" y="50">on the rover</text>
+<rect x="470" y="4" width="210" height="60" rx="8"/><text x="575" y="30">Math model</text><text class="sub" x="575" y="50">on the rover, in shadow</text>
+<rect x="190" y="116" width="220" height="62" rx="8"/><text x="300" y="143">1. Video receiver</text><text class="sub" x="300" y="163">keeps the newest image</text>
+<rect x="40" y="260" width="210" height="62" rx="8"/><text x="145" y="287">5. Model</text><text class="sub" x="145" y="307">looks at one image</text>
+<rect x="350" y="260" width="210" height="62" rx="8"/><text x="455" y="287">4. Web page</text><text class="sub" x="455" y="307">the person driving</text>
+<rect x="192" y="402" width="216" height="64" rx="8"/><text x="300" y="430">3. Controller</text><text class="sub" x="300" y="450">picks who drives</text>
+<rect x="190" y="518" width="220" height="62" rx="8"/><text x="300" y="545">2. Rover link</text><text class="sub" x="300" y="565">sends to /api/drive</text>
+<rect x="450" y="518" width="230" height="62" rx="8"/><text x="565" y="545">6. Recorder</text><text class="sub" x="565" y="565">saves to disk</text>
+<rect x="190" y="632" width="220" height="56" rx="8"/><text x="300" y="657">Motors</text><text class="sub" x="300" y="676">on the rover</text>
+</svg>
+</figure>
+
+<div>
+<p id="now" aria-live="polite" style="margin-top:0"><b></b><span></span></p>
+
+<h2>The six parts</h2>
+<ol>
+<li><b>Video receiver</b> reads the camera stream and reconnects if it drops.</li>
+<li><b>Rover link</b> turns speed and angle into left and right wheel power. It is the only part that talks to the rover, and it passes on the rover's reply to each command.</li>
+<li><b>Controller</b> knows the mode and applies the stop rules. It is the only part that decides what the rover does.</li>
+<li><b>Web page</b> shows the video and lets the person drive with the keyboard, like a game. It also has the auto switch and the STOP button.</li>
+<li><b>Model</b> looks at one image, finds the side with the most open floor, and answers with a speed and an angle.</li>
+<li><b>Recorder</b> saves each image, each decision and each rover reply, so we can see whether the laptop or the rover made a move. It never slows down the driving.</li>
+</ol>
+<p>The numbers are the order in which we design them. Manual driving works after part 4, before any model exists.</p>
+
+<h2>Shadow mode</h2>
+<p>The rover's own math model decides on the images too. For now its decisions are on hold: we store them and compare them with the laptop model, to see when it is ready to drive.</p>
+
+<h2>When every side is blocked</h2>
+<p>In auto, the rover stops and turns slowly to look for open floor. If it finds none in 5 seconds, it stays stopped until a person starts it again.</p>
+</div>
+</div>
+</main>
+<script>
+{
+const modes={
+ manual:{on:["cam","toWeb","webOut","ctl","link","recImg","recCmd","reply","recReply","shadow"],title:"The person drives.",text:"Their speed and angle go to the motors. The laptop model is not running."},
+ auto:{on:["cam","toModel","toWeb","modelOut","ctl","link","recImg","recCmd","reply","recReply","shadow"],title:"The model drives.",text:"Its speed and angle go to the motors. The person still sees the video and can take over at any time."},
+ stop:{on:["cam","toWeb","webOut","ctl","link","recImg","recCmd","reply","recReply","shadow"],halt:true,title:"The rover stops.",text:"STOP always wins, in manual and in auto. The controller sends zero to both wheels."},
+ lost:{on:["ctl","link","recCmd","reply","recReply"],halt:true,title:"The rover stops by itself.",text:"The newest image is too old, so the model is driving blind. The controller sends stop. We set the exact time limit during testing."}
+};
+const flow=document.getElementById("flow"),now=document.getElementById("now"),buttons=document.querySelectorAll("#modes button");
+const show=name=>{
+ const m=modes[name];
+ buttons.forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===name));
+ flow.querySelectorAll(".edge").forEach(e=>e.classList.toggle("on",m.on.includes(e.dataset.e)));
+ flow.classList.toggle("halt",!!m.halt);
+ document.getElementById("ctlTag").textContent=m.halt?"stop":"speed, angle";
+ document.getElementById("linkTag").textContent=m.halt?"left 0, right 0":"left, right";
+ now.children[0].textContent=m.title;
+ now.children[1].textContent=m.text;
+};
+buttons.forEach(b=>b.addEventListener("click",()=>show(b.dataset.mode)));
+show("auto");
+}
+</script>
+</body>
+</html>

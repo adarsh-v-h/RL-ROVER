@@ -11,8 +11,8 @@
 The Learning-Based Autonomous Rover is a low-cost, cyber-physical robotics platform designed to study closed-loop autonomous navigation. Rather than relying on purely hardcoded reactive behaviors or opaque black-box end-to-end models without safety guarantees, this system implements a **dual-track autonomy architecture**:
 
 1. **Deterministic Near-Field Perception Baseline:** A localized mathematical computer vision pipeline analyzing the camera frame in real time to provide interpretable corridor safety assessments.
-2. **Supervised Imitation Learning (Behavior Cloning):** A learned neural policy trained on time-synchronized multimodal datasets captured during manual human driving sessions.
-3. **Deterministic Safety Layer:** A hardware-enforced supervisory boundary (close-range ultrasonic reflexes, link-loss watchdog, manual override arbitration) that prevents unconstrained neural network actions from reaching physical actuators.
+2. **Pre-trained Image Model:** An existing model that takes camera frames and returns a driving action. Behavior Cloning on our own driving data is deferred.
+3. **Deterministic Safety Layer:** A hardware-enforced supervisory boundary (link-loss watchdog, manual override arbitration) that prevents unconstrained neural network actions from reaching physical actuators.
 
 ```
 +-----------------------------------------------------------------------------------+
@@ -52,7 +52,7 @@ To prevent compute starvation and avoid pin contention, the onboard processing i
 
 ```
                        +-----------------------------------+
-                       |         ESP32-CAM (OV2640)        |
+                       |         ESP32-CAM (OV3660)        |
                        | - Hosts SoftAP (max_connections=2)|
                        | - HTTP / MJPEG Data Plane Stream  |
                        +-----------------+-----------------+
@@ -65,45 +65,45 @@ To prevent compute starvation and avoid pin contention, the onboard processing i
                        | - WebSocket Control Plane Link    |
                        | - PWM Motor Control (LEDC)        |
                        | - Sensor Ingestion (I2C / GPIO)   |
-                       | - Local Obstacle & Watchdog Reflex|
+                       | - Local Link-Loss Watchdog        |
                        +--------+-----------------+--------+
                                 |                 |
                        +--------v-------+ +-------v--------+
-                       | L298N Driver   | | Sensors Suite  |
-                       | & 2x BO Motors | | HC-SR04, IMU,  |
+                       | TB6612FNG      | | Sensors Suite  |
+                       | & 2x BO Motors | | IMU,           |
                        |                | | Wheel Encoders |
                        +----------------+ +----------------+
 ```
 
 1. **ESP32-CAM (Vision & SoftAP Host):**
    - **Role:** Dedicated video streamer and local network coordinator.
-   - **Camera:** OV2640 2MP image sensor (configured at QVGA 320x240 / QQVGA 160x120 for minimal streaming latency).
+   - **Camera:** OV3660 3MP image sensor (configured at QVGA 320x240 / QQVGA 160x120 for minimal streaming latency).
    - **Networking:** Operates as a Wi-Fi SoftAP (`max_connection = 2`, WPA2-PSK secured) accommodating only the primary ESP32 and the laptop.
-   - **Rationale for OV2640 over OV3660:** Because frames are immediately downscaled and normalized before OpenCV processing, the OV3660's higher native resolution costs sensor readout time, encoding overhead, and Wi-Fi congestion without adding perception fidelity.
+   - **Sensor Output:** The OV3660 encodes JPEG on the sensor itself, so the ESP32 only forwards finished frames. Streaming stays at QVGA or below; the extra native resolution is not used, because frames are downscaled before perception and larger frames would only add readout time and Wi-Fi load.
    - **Programming Interface:** ESP32-CAM-MB micro-USB programming shield (CH340G auto-download circuit).
 
 2. **ESP32 Dev Board 30-Pin (Control, Sensors & Reflexes):**
    - **Role:** Actuator control, sensor acquisition, and real-time safety.
    - **Networking:** Joins the ESP32-CAM SoftAP in Wi-Fi station mode.
-   - **Actuation:** Generates dual PWM channels via native ESP32 `LEDC` hardware timers to control motor speed and directional H-bridge pins on the L298N driver.
-   - **Local Reflexes:** Runs autonomous low-level loops for close-proximity ultrasonic braking and connection heartbeats independent of laptop connectivity.
+   - **Actuation:** Generates dual PWM channels via native ESP32 `LEDC` hardware timers to control motor speed and directional H-bridge pins on the TB6612FNG driver. The driver's `STBY` pin must be held HIGH for the motors to run.
+   - **Local Reflexes:** Runs the link-loss watchdog independent of laptop connectivity.
 
 ### Confirmed Bill of Materials (BOM)
 
 | Component | Function / Role | Indian Source & SKU | Est. Price (INR) | Hardware Status |
 |---|---|---|---|---|
 | **ESP32 Dev Board (30-pin)** | Sensors, motors, watchdog & safety reflexes | Robocraze (SKU TIFCC0162) | ₹385 | Confirmed, Acquired & Tested |
-| **ESP32-CAM (OV2640 2MP)** | Dedicated video capture and SoftAP host | Robokits.co.in (RKI-1459) | ₹400 | Confirmed |
+| **ESP32-CAM (OV3660 3MP)** | Dedicated video capture and SoftAP host | To be confirmed | ~₹400 (to be confirmed) | Confirmed |
 | **ESP32-CAM-MB Shield** | Micro-USB programmer with auto-reset circuit | Probots.co.in (SKU PRO5609) | ₹149 | Confirmed, Acquired & Tested |
 | **2WD Smart Robot Car Chassis** | Acrylic chassis, 2x BO gear motors, castor, 2x speed encoders | Robocraze (SKU TIFMC0105) | ₹286 | Confirmed, Acquired |
-| **L298N Dual Motor Driver** | 2A H-bridge driver for differential drive motors | Robokits.co.in (RKI-1172) | ₹139 | Confirmed, Acquired |
+| **TB6612FNG Dual Motor Driver** | 1.2A-per-channel H-bridge driver for differential drive motors (replaces the L298N) | To be confirmed | To be confirmed | Acquired |
 | **MPU6050 6-DOF IMU** | 3-axis accelerometer + 3-axis gyroscope (tilt/stalling) | Robocraze (SKU TIFSS0063) | ₹141 | Confirmed, Acquired |
-| **HC-SR04 Ultrasonic Sensors (x2)** | Near-field obstacle detection (1 forward, 1 angled ~18°) | Robocraze (SKU TIFSS0171) | ₹144 (₹72 ea) | Confirmed, Acquired |
+| **HC-SR04 Ultrasonic Sensors (x2)** | Near-field obstacle detection (1 forward, 1 angled ~18°) | Robocraze (SKU TIFSS0171) | ₹144 (₹72 ea) | Acquired, Removed from Rover |
 | **MP1584EN Fixed 5V Buck Converter**| Clean, isolated logic power regulation | Indian Robo Store | ₹55 | Confirmed |
 | **Full-size Breadboard (830 pts)** | Prototyping and interconnects (wide format) | Robu.in | ₹60 | Confirmed, Acquired |
 | **Jumper Wire Assortment (120 pcs)**| 40x M-M, 40x F-F, 40x M-F 20cm ribbons | Robocraze (SKU TIFCB1370) | ₹123 | Confirmed, Acquired |
 | **Misc (M3 screws, tape, AA cells)**| Mechanical assembly and chassis vibration isolation | Local Hardware / Retail | ~₹200 | Acquired |
-| **Total Confirmed BOM** | | | **~₹2,082** | |
+| **Total Confirmed BOM** | | | **~₹1,943 + motor driver** | |
 
 *Hardware Headroom Note:* The budget remains well under ₹3,000–5,000, leaving contingency for damaged sensor modules or dual-battery upgrades.
 
@@ -118,7 +118,7 @@ To prevent compute starvation and avoid pin contention, the onboard processing i
                      |                              |
                      v                              v
              +---------------+             +-----------------+
-             |  L298N Motor  |             | MP1584EN Buck   |
+             |  TB6612FNG    |             | MP1584EN Buck   |
              |  Power Input  |             | Converter       |
              +-------+-------+             +--------+--------+
                      |                              |
@@ -136,10 +136,10 @@ To prevent compute starvation and avoid pin contention, the onboard processing i
 
 1. **Power Isolation & Brownout Prevention:**
    - Motor stall currents cause severe voltage dips on unregulated battery leads.
-   - Powering the ESP32 microcontrollers directly from the L298N onboard 5V linear regulator or shared unregulated leads causes MCU brownout resets mid-drive.
+   - Powering the ESP32 microcontrollers from shared unregulated leads causes MCU brownout resets mid-drive. The TB6612FNG has no onboard 5V regulator, so it cannot power them either.
    - A dedicated **MP1584EN step-down buck converter** steps the battery voltage down to a steady, fixed 5.0V output dedicated exclusively to the ESP32 Dev Board and ESP32-CAM `5V` pins.
 2. **Common Ground Reference:**
-   - The negative battery rail, MP1584EN output ground, L298N logic ground, and ESP32 grounds are tied together to ensure PWM signals reference a common 0V baseline.
+   - The negative battery rail, MP1584EN output ground, TB6612FNG ground, and ESP32 grounds are tied together to ensure PWM signals reference a common 0V baseline.
 
 ---
 
@@ -171,21 +171,35 @@ A unified link carrying streaming video and motor commands experiences packet se
    - ESP32-CAM streams continuous JPEG frames via HTTP multipart boundary chunks directly to the backend/browser.
    - If Wi-Fi bandwidth degrades, video frames drop without delaying the WebSocket control channel.
 
+### Drive Command Format (Laptop to Rover)
+
+The backend sends one JSON message per command over the Control Plane WebSocket:
+
+```json
+{"seq": 880, "stop": false, "left": 30, "right": 10}
+```
+
+| Field | Range | Meaning |
+|---|---|---|
+| `seq` | Increases by 1 | Matches a command to the logs and to delay measurements |
+| `stop` | `true` / `false` | When `true`, stop the motors and ignore `left` and `right` |
+| `left`, `right` | -100 to 100 | Power for each wheel in percent; negative runs the wheel backwards |
+
+- The backend turns speed and angle into `left` and `right`, so turning is tuned on the laptop without reflashing the rover.
+- Each command replaces the previous one. Commands are never queued.
+- The Dev Board treats a broken message or a missing field as `stop`.
+
 ### Local Safety Reflexes & Link-Loss Watchdog
 
 Physical safety is prioritized over networked intelligence. The ESP32 Dev Board executes autonomous deterministic safety routines locally:
 
 ```
-[ Ultrasonic Reading ] ---> > 40 cm ---> Standard Proportional Driving
-                       ---> 20 - 40 cm -> Proportional Speed Reduction
-                       ---> < 20 cm ---> Immediate Local Stop (Override Autopilot)
-
 [ Control Heartbeat ]  ---> Missing > 300-500ms ---> Watchdog Triggers ---> Cut Motors
 ```
 
-1. **Close-Range Obstacle Reflex:**
-   - The forward HC-SR04 sensor triggers a hard-stop interrupt on the ESP32 if an obstacle is within 20 cm.
-   - The autopilot policy on the laptop cannot override this reflex.
+1. **Close-Range Obstacle Reflex (Removed):**
+   - The HC-SR04 sensors were taken off the rover because the hardware team saw higher latency on the ESP32 with them connected.
+   - The rover has no local obstacle stop. If the model misses an obstacle, only a person on manual override can stop the rover, so autonomous runs need low speed and an operator.
 2. **Link-Loss Watchdog:**
    - The rover expects heartbeat packets at least every 100 ms.
    - If no packet arrives within **300–500 ms** (e.g., laptop crash, Wi-Fi disconnect, process hang), the motor driver pins are cut immediately (`STOP`), preventing the rover from running away on stale commands.
@@ -256,7 +270,7 @@ else:
 
 ### Multimodal Data Synchronization
 
-Supervised Behavior Cloning requires clean $(s_t, a_t)$ observation-action pairs. Because video arrives via HTTP and sensor telemetry arrives via WebSockets, timestamps are critical:
+Behavior Cloning (deferred) requires clean $(s_t, a_t)$ observation-action pairs. Because video arrives via HTTP and sensor telemetry arrives via WebSockets, timestamps are critical:
 
 - Every camera frame $F_t$ and telemetry packet $T_t$ receives an arrival timestamp in microseconds.
 - A **temporal pairing window** (e.g., $\Delta t \le 30\text{ ms}$) associates motor actions $A_t$ to the nearest synchronized sensor state and camera frame.
@@ -268,17 +282,7 @@ Supervised Behavior Cloning requires clean $(s_t, a_t)$ observation-action pairs
 
 ### SQLite & Storage Architecture
 
-Data storage is decoupled between relational metadata and large binary assets:
-
-1. **Disk Filesystem:** Raw video files are written directly to disk under `sessions/run_<id>/video.mp4` or individual JPEG frames.
-2. **SQLite Database Schema:** Contains lightweight structured records with indexing:
-   - `runs`: Session metadata (`run_id`, timestamp, operator, environmental notes, total frames).
-   - `telemetry`: Timestamped readings (`run_id`, `ts`, `ultrasonic_cm`, `imu_ax`, `imu_ay`, `imu_az`, `wheel_speed_l`, `wheel_speed_r`).
-   - `actions`: Commanded actions (`run_id`, `ts`, `linear_pwm`, `angular_pwm`, `source: manual|autopilot`).
-   - `frames`: Image metadata (`run_id`, `frame_index`, `ts`, `file_path`, `paired_action_id`).
-3. **Single-Worker Batch Flushing:**
-   - Writing to SQLite on every packet causes disk I/O contention and control lag.
-   - Records are appended to an in-memory queue and flushed in batches (~100 records) using a dedicated background executor thread, ensuring atomic writes without blocking the async FastAPI control loop.
+Each drive gets its own folder with the JPEG images and one SQLite database. Every image and row is written at once from a background thread. A test on the laptop showed that batching is not needed at our rate. The tables, the measurements and the queries are in [DB_DESIGN.md](DB_DESIGN.md).
 
 ---
 
@@ -289,7 +293,7 @@ The control flow supports instantaneous switching between manual driving and aut
 ```
 +--------------------+        +---------------------+
 | Human Teleop       |        | Autopilot Policy    |
-| (Frontend UI)      |        | (Behavior Cloning)  |
+| (Frontend UI)      |        | (Pre-trained Model) |
 +---------+----------+        +----------+----------+
           |                              |
           +--------------+---------------+
@@ -301,7 +305,7 @@ The control flow supports instantaneous switching between manual driving and aut
                          |
                          v
              +-----------------------+
-             | Deterministic Safety  | <--- Local Ultrasonic / Watchdog
+             | Deterministic Safety  | <--- Local Link-Loss Watchdog
              +-----------+-----------+
                          |
                          v
