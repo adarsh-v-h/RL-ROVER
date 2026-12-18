@@ -85,6 +85,8 @@ def compress_all(
     for folder in sorted(p for p in base.iterdir() if (p / "drive.db").is_file()):
         try:
             done, kept = compress_drive(folder)
+        except sqlite3.OperationalError:
+            continue
         except Exception:
             log.exception("compressing %s failed", folder.name)
             continue
