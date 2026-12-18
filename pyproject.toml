@@ -38,3 +38,6 @@ exclude = ["firmware", "brain", "backend", "frontend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "I", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "fakes", "tests"]
