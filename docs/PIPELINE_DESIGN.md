@@ -135,7 +135,7 @@ The recorder saves every command we send and every reply, with the time of each.
 
 1. STOP goes to Stopped from any mode. To leave Stopped, a person picks a mode again. In Manual, the rover then moves only after a new key press; a key that was already held does not count.
 2. Pressing a drive key in Auto switches to Manual, and it stays there.
-3. In Manual, the page sends its command every 50 ms, also when no key is held. If it sends nothing for 300 ms, the rover stops.
+3. The page sends its command every 50 ms, also when no key is held. If it sends nothing for 300 ms, the rover stops. This also holds in Auto, because without the page nobody can press STOP.
 4. In Auto, stop when the image behind the newest model answer is older than 500 ms. This covers lost video and a stuck model.
 5. After a problem shorter than 1 second, driving continues by itself. After a longer one, the mode becomes Stopped. The time counts from the last good image or the last accepted command.
 6. More than 1 second of problems within 5 seconds also goes to Stopped. This covers weak Wi-Fi with many short drops.
@@ -151,7 +151,7 @@ The model is loaded when the program starts, but it works on images only in Auto
 
 All times and the speed limit are starting values for testing.
 
-**Reason labels:** `normal`, `stop_pressed`, `page_silent`, `image_too_old`, `rover_refused`, `rover_silent`, `repeated_drops`, `blocked`, `program_start`. In Stopped, the label stays the reason for that stop.
+**Reason labels:** `normal`, `stop_pressed`, `page_silent`, `image_too_old`, `rover_refused`, `rover_silent`, `repeated_drops`, `blocked`, `program_start`, `waiting_for_key`, `waiting_for_model`, `dashboard_stop`, `rover_timeout_long`, and `program_silent` from the rover link. In Stopped, the label stays the reason for that stop.
 
 ## Part 4: Web page
 
