@@ -354,3 +354,40 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 - After a lost connection the page tries again every 0.5 s, on `/ws` and on `/video`. After a close with 4001 it does not try again by itself.
 - While `/ws` is not connected, all keys count as released. After the connection is back, a key that is still held does nothing until it is pressed again.
 - The page works without internet: no outside fonts, scripts or styles.
+
+## Recorder, `app/recorder.py`
+
+`Recorder(settings, now=time.time, free_bytes=None)` writes one drive: a new folder in `recordings_dir` with `images/` and `drive.db`. The tables and their exact columns are in [DB_DESIGN.md](DB_DESIGN.md).
+
+| Member | Meaning |
+|---|---|
+| `start()` | Makes the folder and the database. An error here is raised, so the program can say it before driving |
+| `image(image)`, `sent(sent)`, `model(answer)`, `shadow(answer)`, `drop(drop)` | Save one thing of the shared types |
+| `rover_moved(left, right, by)` | Saves a motor change that the rover made by itself, with the time from `now` |
+| `stop()` | Writes everything that still waits, closes the database, ends the recorder's thread, and returns. A second `stop()` does nothing |
+| `folder` | The folder of this drive as a `Path`, after `start()` |
+| `warning` | `None`, `disk_full` or `write_failed` |
+
+- The folder's name is the local start time from the laptop's real clock, not from `now`, like `2026-12-17_21-30-05`. `now` is used only for `rover_moved`. When it exists already, `-2`, `-3` and so on is added. Missing parent folders are made.
+- The saving calls return at once, from any thread, also while the disk is slow. One thread of the recorder writes everything in the order of the calls. Each thing is written at once in its own transaction, with no batching.
+- An image is the file `images/NNNNNN.jpg`, where NNNNNN is the image's `number` with six digits or more, with exactly the bytes that came in. `file` in its row is that path, relative to the drive's folder. The file is complete before its row is written. A file that exists already is never overwritten; this counts as a failed write.
+- When less than `min_free_gb` (1 GB is 1,000,000,000 bytes) is free, images are not saved: their row has `file` NULL, and `warning` is `disk_full`. All other rows are still written. When there is space again, images are saved again and this warning ends. `free_bytes(folder)` returns the free space; without it, the recorder asks the disk. It is asked once before every image, in the recorder's thread, and never in `start()`.
+- When a write fails, the recorder goes on with the next thing, and `warning` is `write_failed` until the end. When only the image's file fails, its row is still written with `file` NULL. `write_failed` comes before `disk_full`.
+- Calls before `start()` or after `stop()` are ignored.
+
+## Compressing, `app/compress.py`
+
+| Function | Does |
+|---|---|
+| `compress_drive(folder)` | Turns every JPEG of one drive into JPEG XL and returns `(done, kept)`: how many are now `.jxl` from this call, and how many stay JPEG. Rows with `file` NULL are not counted |
+| `compress_all(recordings_dir, on_drive=None)` | Does it for every folder in it that has a `drive.db`, sorted by folder name; calls `on_drive(folder, done, kept)` after each one that worked. A drive in use is skipped without a word. Any other drive that fails is reported in the log, and the others still go on. A missing `recordings_dir` is fine |
+| `read_image(folder, file)` | The original JPEG bytes of an image, for a `file` that ends in `.jpg` or in `.jxl`. A path that is not a file directly in the drive's `images/` folder raises `ValueError` |
+
+- For each `images/NNN.jpg`: write `images/NNN.jxl`, read it back from the disk, turn it back into the JPEG and compare all bytes. Only when they are equal, `file` in its row becomes the `.jxl` path, and after that the JPEG is deleted. Images may share one database change in groups of up to 100; then all their JPEGs are deleted after it. The `.jxl` is flushed with `os.fsync` before the change, and the database is opened with `synchronous=FULL`, so a power cut loses nothing either. It uses `jpegxl_encode_jpeg` and `jpegxl_decode_jpeg` of `imagecodecs`.
+- An image that cannot be turned into JPEG XL, or that does not come back exactly, stays as it is, with no `.jxl` beside it.
+- It can be interrupted at any moment and run again: no image is ever lost, the database never names a file that does not exist, and the next run finishes the work and leaves no half files behind.
+- When a row names a JPEG that is missing, the `.jxl` beside it is the only copy. It is never deleted, and the row then names it, when it can be turned back into a JPEG.
+- It holds the database alone from the first step to the last. A drive that is still being recorded or compressed by another program raises `sqlite3.OperationalError`, and nothing of it changes.
+- A folder that is already done is fast, because nothing is compressed twice.
+- It uses all processor cores with a thread pool in the same process, never with child processes. It calls the two functions through the module, as `imagecodecs.jpegxl_encode_jpeg(...)`, and deletes files in the same process.
+- `python -m app.compress` does it for the `recordings_dir` of the settings and prints one line for each drive.
