@@ -61,7 +61,7 @@ WebSocket on `ws://192.168.4.1:81/`, JSON text, one message each. The rover is t
 
 The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image) and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none). When nobody has read the stream for 2 seconds, `/latest` gives the newest image, so the rover's own dashboard still has a picture without the laptop.
 
-A stop on the rover's dashboard holds for 500 ms: the rover ignores driving commands from the laptop in that time, and the laptop goes to Stopped when the message arrives.
+A stop on the rover's dashboard holds for 500 ms: the rover ignores driving commands from the laptop in that time, and the laptop goes to Stopped when the message arrives. In that time it answers a driving command with its real motor values and `by` `dashboard`.
 
 ## Settings, `app/settings.py`
 
@@ -91,3 +91,46 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 
 - `pyproject.toml` at the repo root, Python 3.13, managed with `uv` and a committed `uv.lock`. Tests run with `uv run pytest` from the repo root. The marker `model` is for tests that need the model files.
 - `uv run python -m app.model_files` downloads Depth Anything V2 Small into `model_dir`: the weights, the model settings and the image processor settings, at one fixed revision. A second run changes nothing. A file that does not match its known SHA-256 is an error. `models/` is not in git.
+
+## Fakes, `fakes/`
+
+They follow the protocol of the real boards and stand in for them in tests and demos. All fake code is in this folder, and `app/` never imports it. Both are context managers, use free ports on `127.0.0.1`, and stop all their threads on exit. `http_url` is `http://127.0.0.1:<port>` without a slash at the end; `stream_url`, `latest_url` and `ws_url` are complete addresses.
+
+`FakeCamera(images, fps=25, numbered=True)` in `fakes/camera.py` repeats a list of JPEG bytes. It takes a picture every `1/fps` seconds from the start, with or without a reader. The number counts the pictures taken, and picture `n` is `images[(n - 1) % len(images)]`. The clock is whole milliseconds since the start.
+
+On the stream, each picture is a part with `Content-Type: image/jpeg`, `Content-Length` and the two `X-` headers. A reader gets the pictures in order; a slow one skips to the newest. The 2 seconds in the rule for `/latest` count from the start of the camera or from the last picture sent on the stream.
+
+| Member | Meaning |
+|---|---|
+| `stream_url`, `latest_url` | The two addresses |
+| `pause()`, `resume()` | No new pictures are taken, connections stay open; then again |
+| `drop_connections()` | Closes open streams; new ones are accepted |
+| `restart()` | Closes open streams, and the next picture has number 1 |
+| `sent` | List of `(number, jpeg)` of every picture sent completely on the stream |
+
+With `numbered=False`, there are no `X-` headers at all, like the old camera code. While one reader has the stream, a second one waits without getting data. `/latest` follows the rules in "Messages between laptop and rover".
+
+`FakeRover(timeout_ms=300, websocket=True)` in `fakes/rover.py`.
+
+| Member | Meaning |
+|---|---|
+| `http_url`, `ws_url` | The two addresses; with `websocket=False` nothing listens on `ws_url` |
+| `motors` | `(left, right, by)` right now; starts as `(0, 0, "start")` |
+| `received` | List of `(time, left, right, stop)` of every valid laptop command that arrives while the rover is not silent, from both links, also when it is refused or held; `time` is `time.monotonic()` |
+| `go_silent()`, `speak()` | Takes connections, but sends nothing at all and throws away what arrives, over both links; then works again. Its motor timeout keeps running, without the message |
+| `refuse(on)` | `/api/drive` answers `"ok":false` and sets the motors to 0, like the old auto mode; `POST /auto/stop` ends this |
+| `drop_connections()` | Closes open WebSockets; new ones are accepted |
+| `dashboard_stop()` | What the stop button on the dashboard does, with its 500 ms hold |
+| `send_shadow(image, decision, scores, confidence)` | Sends one decision of the math model |
+
+How the fake rover behaves:
+
+- A WebSocket command is valid when it is a JSON object with `seq` (a whole number), `stop` (true or false), and `left` and `right` (whole numbers from -255 to 255, not text). Anything else is ignored: no reply, no entry in `received`, the link stays open, and the motor timeout does not start again.
+- It sets `motors` and adds to `received` before it answers.
+- With `"stop":true` the motors go to 0, whatever `left` and `right` say, and the reply has 0 and 0.
+- When no valid command came for `timeout_ms` and the motors are not 0, it sets them to 0 with `by` `timeout` and sends that message once. This also covers commands over HTTP.
+- During the 500 ms hold after `dashboard_stop()`, it answers a driving command with its real motor values (0 and 0) and `by` `dashboard`.
+- One WebSocket link at a time: a new connection closes the old one.
+- `GET /api/drive?l=<left>&r=<right>` answers status 200 with `{"ok":true,"left":l,"right":r}`, sets the motors with `by` `laptop`, and adds `(time, l, r, False)` to `received`. A refusal is status 200 with `{"ok":false}`. `POST /auto/stop` answers `{"ok":true}`. Any other path gives 404.
+
+`python -m fakes --images <folder>` starts both on the fixed ports 8080, 8081, 8082 (camera stream, camera latest, rover HTTP) and 8083 (rover WebSocket), and prints the addresses.
