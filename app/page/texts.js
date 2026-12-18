@@ -7,6 +7,7 @@ const CAUSES = {
   dashboard_stop: "somebody pressed stop on the rover's page.",
   rover_timeout_long: "the rover's own stop time is too long.",
   blocked: "no free way was found.",
+  program_silent: "the program was too slow.",
 };
 
 const STATUS = {

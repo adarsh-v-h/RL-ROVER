@@ -1,5 +1,7 @@
 import io
 import re
+import threading
+import time
 
 import pytest
 from PIL import Image as Picture
@@ -267,6 +269,7 @@ def test_the_speed_bar(drive):
         (("stopped", "dashboard_stop"), "Stopped: somebody pressed stop on the rover's page."),
         (("stopped", "rover_timeout_long"), "Stopped: the rover's own stop time is too long."),
         (("stopped", "blocked"), "Stopped: no free way was found."),
+        (("stopped", "program_silent"), "Stopped: the program was too slow."),
     ],
 )
 def test_the_status_line(drive, state, text):
@@ -479,3 +482,27 @@ def test_everything_comes_from_this_laptop(browser):
         Driver(site, page)
         page.close()
         assert asked and all(url.startswith((f"http://{site.host}/", "data:", "blob:")) for url in asked)
+
+
+def test_the_bar_shows_the_speed_of_the_model_in_auto(drive):
+    bar = drive.page.locator("#speed")
+    drive.site.controller.now = State("auto", "normal", True, True, 37.6)
+    assert wait_for(lambda: bar.get_attribute("aria-valuenow") == "38")
+    drive.site.controller.now = State("stopped", "stop_pressed", True, True)
+    assert wait_for(lambda: bar.get_attribute("aria-valuenow") == "0")
+
+
+def test_a_program_that_hangs_is_shown(drive):
+    real = drive.site.controller.state
+    hang = threading.Event()
+
+    def slow():
+        if hang.is_set():
+            hang.clear()
+            time.sleep(2.5)
+        return real()
+
+    drive.site.controller.state = slow
+    hang.set()
+    drive.page.locator("#offline").wait_for(state="visible", timeout=2000)
+    drive.page.locator("#offline").wait_for(state="hidden", timeout=5000)

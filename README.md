@@ -10,18 +10,21 @@ Full architecture, hardware BOM, and phased plan: see [System Architecture & Spe
 
 ```
 firmware/     Code for the ESP32 main board and the ESP32-CAM (Arduino)
+app/          The laptop program: video in, driving model, recorder, web page
+fakes/        Fake camera and fake rover, to try the program without the rover
+tests/        Tests for the laptop program
 brain/        OpenCV perception, compression, and the driving model (Python)
 backend/      Command arbiter + WebSocket server (Python)
 frontend/     Live dashboard, manual controls, autopilot toggle
 docs/         Project plan, architecture diagrams, data/message schema
 ```
 
+The `brain/`, `backend/` and `frontend/` folders are kept for a later move back to that template.
+
 ## Prerequisites
 
 - **For firmware work:** the Arduino IDE.
-- **For brain/backend/frontend work (once they exist):** Python 3.11+, and
-  Docker (Docker Desktop is easiest) so everyone runs the same dependency
-  versions regardless of laptop OS.
+- **For the laptop program (`app/`):** Python 3.13 and [uv](https://docs.astral.sh/uv/).
 - **Git**, obviously, and ideally add yourself to the repo as a collaborator
   before cloning.
 
@@ -56,7 +59,36 @@ npm run dev
 
 ```bash
 uv sync
-uv run python -m app.model_files
+uv run python -m app.model_files   # once, needs internet
+```
+
+Join the rover's Wi-Fi, then start the program. It opens the page in the browser.
+
+```bash
+uv run python -m app.main
+```
+
+Keys on the page: `W` or `Up` forward, `S` or `Down` back, `A` or `Left` and `D` or `Right` steer, `Space` STOP. The buttons choose Manual or Auto. Ctrl+C in the terminal ends the drive and compresses its images.
+
+To try it without the rover, start the fakes with a folder of JPEG images:
+
+```bash
+uv run python -m fakes --images <folder>
+```
+
+Then write a `rover.toml` in the repo root with the addresses that this command prints, and start the program in a second terminal:
+
+```toml
+camera_stream_url = "http://127.0.0.1:8080/stream"
+rover_http_url = "http://127.0.0.1:8082"
+rover_ws_url = "ws://127.0.0.1:8083/"
+```
+
+`rover.example.toml` lists the other settings that are changed on the day.
+
+To run the tests:
+
+```bash
 uv run pytest
 ```
 

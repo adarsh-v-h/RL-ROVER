@@ -1,0 +1,47 @@
+# Settings that are changed on the day. Copy this file to rover.toml and change what differs.
+# Every value here is the default. A name left out keeps its default.
+
+# Camera video, the address of the ESP32-CAM stream.
+camera_stream_url = "http://192.168.4.50/stream"
+# Rover over HTTP, used when rover_protocol is "http".
+rover_http_url = "http://192.168.4.1"
+# Rover over WebSocket, used when rover_protocol is "websocket".
+rover_ws_url = "ws://192.168.4.1:81/"
+# How commands reach the rover: "websocket" or "http".
+rover_protocol = "websocket"
+
+# Smallest motor value that still turns the wheels, 0 to 255.
+min_power = 65
+# Motor value at full speed, 0 to 255 and above min_power.
+max_power = 190
+# -1 when forward makes the rover drive backwards.
+forward_sign = 1
+# true when the left and right motors are wired the other way round.
+swap_sides = false
+
+# Top speed of the model in Auto, 0 to 100.
+auto_max_speed = 40
+# Speed of the model when it turns on the spot, 0 to 100.
+turn_speed = 20
+
+# Metres on the floor from below the lens to the bottom edge of the picture.
+floor_bottom_m = 0.25
+# Metres on the floor from below the lens to the line at three quarters of the picture's height.
+floor_line_m = 0.5
+# Width of the camera's view in degrees.
+camera_view_deg = 54.0
+# Metres from the wheels' axle forward to the camera.
+camera_ahead_m = 0.1
+# Width of the rover in metres.
+rover_width_m = 0.24
+# Free space the model keeps on each side of the rover, in metres.
+side_margin_m = 0.1
+# Metres per second at speed 100.
+full_speed_m_s = 0.5
+# Degrees per second when turning on the spot at speed 100.
+full_turn_deg_s = 290.0
+
+# Folder for the drives, relative to the folder the program is started in (the repo root when started as in the README).
+recordings_dir = "recordings"
+# Images are no longer saved when less than this many GB are free.
+min_free_gb = 2.0

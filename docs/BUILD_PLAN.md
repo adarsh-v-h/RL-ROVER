@@ -256,7 +256,8 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than `rover_silence_s`. Neither counts before the first image or the first accepted command since the program started.
 
-- `close()` is called last, after every other part has stopped.
+- `close()` is called when the program ends. After it, no drop is reported any more.
+- When two `decide()` calls are more than `restart_limit_s` apart in Manual or Auto, counted from the choice of the mode at the earliest, the mode goes to `stopped` with the reason `program_silent`. So after a freeze or after the laptop's sleep, the rover never drives on by itself.
 - A drop starts when one of them is lost; `started_at` is the last good moment of the first one. It ends when both are good again; `ended_at` is the moment of the event that did this.
 - `lost` is `both` when both were lost at any time in it. `action` is `stopped` when the mode went to `stopped` during it because of `rover_silent`, `image_too_old` or `repeated_drops`, and `continued` otherwise.
 
@@ -281,7 +282,7 @@ Drops are watched in every mode, also in `stopped`. Video is lost when the newes
 | Page | `{"type":"drive","speed":40.5,"angle":-12,"presses":3}` every 50 ms | `controller.person(speed, angle, presses)` |
 | Page | `{"type":"stop"}` | `controller.press_stop()` |
 | Page | `{"type":"mode","mode":"manual"}`, or `auto` | `controller.choose_mode(mode)`. When it returns a reason, the page gets `{"type":"refused","reason":"no_video"}` at once |
-| Server | `{"type":"state","mode","reason","video_ok","rover_ok","warning"}` | Every 100 ms, and at once after a connect |
+| Server | `{"type":"state","mode","reason","video_ok","rover_ok","warning","speed"}` | Every 100 ms, and at once after a connect |
 
 - A message that is not valid is ignored, and the connection stays open: a binary message, wrong JSON, an unknown type or mode, a missing field, a speed or angle that is not a finite number or is too large for one, `presses` that is not a whole number from 0. True and false are not numbers.
 - **Only this laptop, and only our own page.** A web page from the internet could otherwise open `ws://127.0.0.1` in the same browser and drive the rover. So every request must have a `Host` of `127.0.0.1` or `localhost`, with any port, and each WebSocket also an `Origin` that is exactly `http://` and that `Host`. Anything else is refused with 403, before it is accepted; a refused page also does not push out the page that drives. The program binds to 127.0.0.1 only.
@@ -349,6 +350,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 | `dashboard_stop` | "somebody pressed stop on the rover's page." |
 | `rover_timeout_long` | "the rover's own stop time is too long." |
 | `blocked` | "no free way was found." |
+| `program_silent` | "the program was too slow." |
 
 | Element | When | Text |
 |---|---|---|
@@ -360,6 +362,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 | `#offline` | No connection | "No connection to the program." |
 | `#offline` | Closed with 4001 | "This page was opened somewhere else. Reload to drive here." |
 
+- A connection without a state message for 1 second counts as lost: the page closes it and connects again.
 - After a lost connection the page tries again every 0.5 s, on `/ws` and on `/video`. After a close with 4001 it does not try again by itself.
 - While `/ws` is not connected, all keys count as released. After the connection is back, a key that is still held does nothing until it is pressed again.
 - The page works without internet: no outside fonts, scripts or styles.
@@ -443,3 +446,54 @@ In all steps, `turn_speed` means the smaller of `turn_speed` and `auto_max_speed
 
 - The constructor loads the model from `model_dir` and looks once at an empty picture, so the first real answer is not slow. A missing file raises `FileNotFoundError` with `python -m app.model_files` in the message. It never uses the internet.
 - The input is the picture resized to 686x518 with the image processor settings of the model, for any size and shape of picture.
+
+## The program, `app/main.py`
+
+`uv run python -m app.main [--settings rover.toml] [--port 8000] [--no-browser]` starts everything. It joins the parts and holds no driving rule of its own.
+
+**`Program(settings, depth=None, port=8000, say=print)`** in `app/program.py`, with `start()` and `stop()`, so a test can run it. `depth` replaces the depth model. `port=0` takes a free port. `url` is `http://127.0.0.1:<port>/`, valid after `start()`. `recorder`, `controller` and `link` can be read. `say` gets each line for the person.
+
+| From | To, in this order |
+|---|---|
+| Video receiver: each image | Recorder, controller (`image`), model, web page (the newest image) |
+| Model: each answer | Controller (`model`), recorder |
+| Rover link: each `Sent` | Controller, recorder |
+| Rover link: the rover's own motor changes | Controller (`rover_moved`), recorder |
+| Rover link: each math model decision | Recorder only |
+| Controller: each drop | Recorder |
+| Recorder: `warning` | Web page |
+
+- Each receiver in the table is called on its own: an error in one is logged and does not keep the others from being called.
+- **The loop** runs every 20 ms. One round, in this order: `controller.rover_timeout(link.timeout_ms)`, `controller.decide()` (looked up on the controller in each round), `link.send(decision)`, `model.active(decision.mode == "auto")`. An error in a round is logged and does not end the loop; the rover link's own 200 ms rule then stops the rover. The loop holds no lock during a round, and no callback takes a lock of the `Program`.
+- The loop also compares `controller.state()` with the last one, and says `Camera found.`, `Camera lost.`, `Rover found.` or `Rover lost.` when `video_ok` or `rover_ok` changes.
+
+**One clock, `app/clock.py`**
+
+`steady_clock()` returns the function that every part gets as its `now`: the laptop's time at the start plus the seconds since then. A change of the laptop's clock cannot disturb a drive. The seconds go on while the laptop sleeps: `time.clock_gettime` with `CLOCK_MONOTONIC` on macOS and `CLOCK_BOOTTIME` on Linux. `time.monotonic()` stands still during sleep on both, so after opening the lid an old picture would count as fresh; it is only used where neither of the two exists.
+
+**The depth model**
+
+- `app.depth` is imported, and `DepthModel(settings)` is made, only in a thread of its own, because both take seconds. The `Model` is made and started after that. Until then, and for ever when loading fails, images go to no model and nobody calls `active()`. When loading fails, one line says why, and Manual works.
+- Auto chosen before that shows `waiting_for_model`, and the controller stops it after 1 second. The person chooses Auto again. `say` tells when the model is ready: `Model ready.`
+- With `depth` given, the `Model` is made in `start()`.
+- The check at the start is only: each name in `model_files.FILES` is a file in `REPO_ROOT / settings.model_dir`. It downloads nothing and does not import `app.depth`.
+
+**Start and stop**
+
+- `start()`: take the port with `socket.create_server(("127.0.0.1", port))` and hand this socket to the web server, check the model files (not when `depth` is given), start the recorder, rover link, video, loop, web page, loading of the model. An error in any step ends everything that was started and is raised again. An error in the first three steps comes before anything is sent to the rover, and a taken port or missing model files also before a folder is made.
+- `stop()`: loop, controller (`close()`), rover link (it sends the last stop), web page (at most 2 seconds, then it goes on), video, model, recorder. An error in one of them is logged and does not keep the others from ending. It returns within 8 seconds when the disk keeps up; the recorder is always waited for. A second `stop()`, or one without `start()`, does nothing.
+- The web server compresses no WebSocket messages (`ws_per_message_deflate=False`), because a JPEG does not get smaller.
+
+**The speed bar in Auto**
+
+`State` in `app/controller.py` has a fifth field, `speed`, 0 by default: the speed of the command that `decide()` would give right now, 0 for a stop. The state message of the web server carries it as `"speed"`. In Auto the bar shows this speed; in every other mode it shows the speed that the page sends.
+
+**On the command line, `app/main.py`**
+
+- It reads the settings from `--settings`, or from `rover.toml` in the repo root when that file exists, or takes the defaults.
+- It starts the program, prints the address of the page, and opens it in the browser. `--no-browser` leaves the browser out. Then it finishes compressing older drives in a daemon thread; a drive in use is skipped.
+- A wrong setting, a settings file that does not exist, a taken port, missing model files or a folder that cannot be made: one clear sentence, no traceback, exit code 1. The sentence for the port names the port and says that another copy may be running. The one for the model files names `python -m app.model_files`.
+- One handler for `SIGINT`, `SIGTERM` and, where it exists, `SIGHUP` only sets an event, and the main thread waits for it. Everything after `start()` is inside `try` and `finally` with `program.stop()`. While `stop()` runs, more signals do nothing.
+- After `stop()`, it waits for the background compressing, then compresses the drive that just ended, says one line about the result, and ends with exit code 0. An error in it is one line, and the exit code stays 0. A signal during the compressing ends the program at once with `os._exit(130)`; the next start finishes the work.
+- Every printed line is flushed at once.
+- `rover.example.toml` in the repo root shows the settings that people change on the day, each with one line of explanation, with the default values.

@@ -9,12 +9,14 @@ const STEP_MS = 50;
 let motion = AT_REST;
 let lastStepAt = performance.now();
 let mode = "stopped";
+let modelSpeed = 0;
 let autoChosen = false;
 
 const connection = connect({
   onOpen: screen.showConnected,
   onState(state) {
     mode = state.mode;
+    modelSpeed = state.speed;
     if (mode === "auto") {
       autoChosen = false;
     }
@@ -25,6 +27,7 @@ const connection = connect({
     screen.showMessage(reason);
   },
   onLost(takenOver) {
+    modelSpeed = 0;
     if (takenOver) {
       mode = "stopped";
       autoChosen = false;
@@ -44,7 +47,7 @@ function sendDrive() {
   const held = keys.held();
   const command = commandFor(motion, held);
   connection.send({ type: "drive", ...command, presses: keys.presses() });
-  screen.showDriving(command.speed, held);
+  screen.showDriving(mode === "auto" ? modelSpeed : command.speed, held);
 }
 
 function step() {
