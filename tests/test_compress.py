@@ -1,6 +1,7 @@
 import contextlib
 import dataclasses
 import io
+import logging
 import os
 import random
 import shutil
@@ -230,3 +231,23 @@ def test_two_compressions_at_once_lose_nothing(tmp_path):
     assert 0 in codes
     assert [read_image(folder, file) for file in files(folder)] == jpegs
     assert on_disk(folder) == files(folder)
+
+
+def test_compress_all_reports_a_broken_drive_but_not_one_in_use(tmp_path, caplog):
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "drive.db").write_bytes(b"not a database" * 100)
+    busy = tmp_path / "busy"
+    busy.mkdir()
+    holder = sqlite3.connect(busy / "drive.db")
+    holder.execute("CREATE TABLE images (number INTEGER, file TEXT)")
+    holder.commit()
+    holder.execute("BEGIN EXCLUSIVE")
+    try:
+        with caplog.at_level(logging.ERROR):
+            compress_all(tmp_path)
+    finally:
+        holder.close()
+    named = [record.getMessage() for record in caplog.records]
+    assert any("broken" in message for message in named)
+    assert not any("busy" in message for message in named)
