@@ -1,4 +1,5 @@
 import http.client
+import socket
 import threading
 import time
 import urllib.error
@@ -171,3 +172,21 @@ def test_exit_stops_every_thread():
     with FakeCamera(JPEGS) as camera, open_stream(camera) as stream:
         read_part(stream)
     assert wait_for(lambda: threading.active_count() <= before)
+
+
+def test_stream_is_chunked_like_the_real_camera():
+    with FakeCamera(JPEGS) as camera:
+        port = int(camera.stream_url.split(":")[2].split("/")[0])
+        with socket.create_connection(("127.0.0.1", port), timeout=2) as raw:
+            raw.sendall(b"GET /stream HTTP/1.1\r\nHost: camera\r\n\r\n")
+            data = b""
+            while len(data) < 4000:
+                data += raw.recv(4096)
+    head, _, body = data.partition(b"\r\n\r\n")
+    assert head.startswith(b"HTTP/1.1 200")
+    assert b"transfer-encoding: chunked" in head.lower()
+    size, _, rest = body.partition(b"\r\n")
+    part_head = rest[: int(size, 16)]
+    assert b"X-Image-Number" in part_head and part_head.endswith(b"\r\n\r\n")
+    size, _, rest = rest[int(size, 16) + 2 :].partition(b"\r\n")
+    assert rest[: int(size, 16)] in JPEGS

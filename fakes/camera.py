@@ -157,15 +157,19 @@ class FakeCamera:
         if not self._take_turn(me, handler):
             return
         try:
+            handler.protocol_version = "HTTP/1.1"
+            handler.close_connection = True
             handler.send_response(200)
             handler.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            handler.send_header("Transfer-Encoding", "chunked")
             handler.end_headers()
             with self._cond:
                 last = self._number
             while (shot := self._next_shot(handler, last)) is not None:
                 head = f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(shot.jpeg)}\r\n"
                 head += "".join(f"{name}: {value}\r\n" for name, value in self._headers(shot))
-                handler.wfile.write(head.encode() + b"\r\n" + shot.jpeg + b"\r\n")
+                for chunk in (head.encode() + b"\r\n", shot.jpeg, b"\r\n"):
+                    handler.wfile.write(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
                 self._mark_sent(shot)
                 last = shot.number
         finally:

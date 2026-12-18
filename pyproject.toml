@@ -15,7 +15,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "ruff", "playwright"]
+dev = [
+    "pytest",
+    "ruff",
+    "playwright",
+    "pytest-timeout>=2.4.0",
+]
 
 [tool.uv]
 package = false
@@ -24,6 +29,7 @@ package = false
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+timeout = 60
 markers = ["model: needs the model files from app.model_files"]
 
 [tool.ruff]

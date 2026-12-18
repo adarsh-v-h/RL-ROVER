@@ -59,7 +59,7 @@ WebSocket on `ws://192.168.4.1:81/`, JSON text, one message each. The rover is t
 | Rover | `{"type":"motors","seq":null,"left":0,"right":0,"by":"timeout"}` | It changed the motors by itself; `by` is `timeout` or `dashboard` |
 | Rover | `{"type":"shadow","image":1842,"decision":"left","scores":[0.6,0.4,0.3],"confidence":0.3}` | After each decision of the math model; scores are left, centre, right |
 
-The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image) and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none). When nobody has read the stream for 2 seconds, `/latest` gives the newest image, so the rover's own dashboard still has a picture without the laptop.
+The camera serves `GET :80/stream` (MJPEG with `Content-Length`, `X-Image-Number` and `X-Captured-Ms` before each image), as HTTP/1.1 with `Transfer-Encoding: chunked`: one chunk for the part's headers, one for the JPEG and one for the line end after it, and `GET :81/latest` (one JPEG with the same two headers, only an image already sent on the stream, or status 503 when there is none). When nobody has read the stream for 2 seconds, `/latest` gives the newest image, so the rover's own dashboard still has a picture without the laptop.
 
 A stop on the rover's dashboard holds for 500 ms: the rover ignores driving commands from the laptop in that time, and the laptop goes to Stopped when the message arrives. In that time it answers a driving command with its real motor values and `by` `dashboard`.
 
@@ -86,6 +86,10 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 | `recordings_dir` | `recordings` | |
 | `min_free_gb` | 2.0 | 0 or more |
 | `model_dir` | `models/depth-anything-v2-small` | |
+| `rover_protocol` | `websocket` | `websocket` or `http` |
+| `command_interval_s` | 0.05 | above 0 |
+| `reply_timeout_s` | 0.2 | above 0 |
+| `decision_life_s` | 0.2 | above 0 |
 
 ## Project and model files
 
@@ -134,3 +138,42 @@ How the fake rover behaves:
 - `GET /api/drive?l=<left>&r=<right>` answers status 200 with `{"ok":true,"left":l,"right":r}`, sets the motors with `by` `laptop`, and adds `(time, l, r, False)` to `received`. A refusal is status 200 with `{"ok":false}`. `POST /auto/stop` answers `{"ok":true}`. Any other path gives 404.
 
 `python -m fakes --images <folder>` starts both on the fixed ports 8080, 8081, 8082 (camera stream, camera latest, rover HTTP) and 8083 (rover WebSocket), and prints the addresses.
+
+## Video receiver, `app/video_receiver.py`
+
+`VideoReceiver(url, on_image, now=time.time, silence_s=1.0)` with `start()` and `stop()`. It reads the stream in its own thread and calls `on_image(image)` for every image, in order.
+
+- `Image.number` starts at 1 and goes up by 1 for each image handed out, also after a reconnect.
+- An image whose `camera_number` is the same as the one before is not handed out, also when a reconnect lies between them. Images without a number are never treated as repeats. Missed images and a restarted camera need no extra message: `camera_number` shows them.
+- A part without the `X-` headers gives `None` for both fields.
+- An image that is cut off, has no valid length, or is larger than 1,000,000 bytes is never handed out; the receiver reconnects.
+- When no complete image arrives for `silence_s`, or the connection ends or cannot be made, it connects again, and keeps trying at least once a second. A connection attempt gives up after 1 second, and it waits 0.2 seconds between attempts.
+- An error in `on_image` does not end the receiver.
+- `stop()` returns within 2 seconds, also while the camera is silent or cannot be reached. No image is handed out after it returns. A second `stop()` does nothing.
+
+## Rover link, `app/rover_link.py`
+
+`to_power(command, settings)` returns `(left, right)` in whole motor values, using the formula in Part 2 of the design. Each side becomes a percent, and is rounded to a whole motor value only at the end, with Python's `round`. Exactly 0 percent stays 0; any other percent gives at least `min_power`. `stop` gives `(0, 0)`. `swap_sides` exchanges left and right, and `forward_sign` is applied last. Speed and angle outside their limits are cut to the limit. A speed or angle that is not a number gives `(0, 0)`.
+
+`RoverLink(settings, on_sent, on_shadow, on_motors, now=time.time)` with `start()` and `stop()`, in its own thread.
+
+| Member | Meaning |
+|---|---|
+| `send(decision)` | Hands over the newest decision; returns at once and never queues |
+| `connected` | True while the rover answers: the last command got a reply |
+| `timeout_ms` | What the rover said in its newest `hello`. `None` before the first one, while the WebSocket is closed, and always with `http`. It does not depend on `connected` |
+
+- It connects at `start()`, and sends the newest decision every 50 ms. A stop is repeated at the same rate.
+- A stop that follows a driving command goes out at once. It does not wait for the open command before it.
+- Before the first decision it sends nothing.
+- When the newest decision is older than 200 ms, it sends a stop instead, as a decision with the same mode, `decided_by` `controller` and the reason `program_silent`, until a new decision arrives. The age counts from the last call of `send`, and every call counts as new, also with the same values.
+- Apart from such a stop, one command is open at a time. Without a reply within 200 ms the result is `no_reply`, and the next command is the newest one. A reply belongs to the command with its `seq`; a late or unknown one is ignored.
+- `on_sent(sent)` is called once for every command, with its result. `accepted`: the reply is from the laptop's command. `refused`: the rover answered `"ok":false`, or a `motors` reply with another `by` than `laptop`.
+- `on_motors(left, right, by)` is called when the rover changed its motors by itself, with positive as forward after `forward_sign` and `swap_sides` are undone. `on_shadow(shadow_answer)` is called for each decision of the math model: `image` goes into `camera_number`, `scores` into left, centre and right, and `received_at` comes from `now`.
+- An error in `on_sent`, `on_motors` or `on_shadow` does not end the link.
+- A message that is not valid is ignored.
+- With `websocket`, a connection on which commands were sent but no message came back for 1 second counts as lost. Otherwise a rover that lost its power would keep the old connection alive for many seconds.
+- After a lost connection it connects again, and keeps trying at least once a second. A connection attempt gives up after 1 second, and it waits 0.2 seconds between attempts. While there is no connection, each command still gives `no_reply`.
+- `stop()` sends a last stop to the rover when it can, and returns within 2 seconds. A second `stop()` does nothing.
+
+New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `/api/drive` with a connection for each command, for the rover's older code; it calls `POST /auto/stop` at the start and again after each refused command. `command_interval_s` is 0.05, `reply_timeout_s` is 0.2, `decision_life_s` is 0.2, all above 0.
