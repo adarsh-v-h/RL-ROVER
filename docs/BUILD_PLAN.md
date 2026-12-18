@@ -252,3 +252,105 @@ Drops are watched in every mode, also in `stopped`. Video is lost when the newes
 - `lost` is `both` when both were lost at any time in it. `action` is `stopped` when the mode went to `stopped` during it because of `rover_silent`, `image_too_old` or `repeated_drops`, and `continued` otherwise.
 
 `state()`: `video_ok` and `rover_ok` are true when there was an image or an accepted command and it is not lost.
+
+## Web page, `app/web.py` and `app/page/`
+
+`create_app(controller, newest_image, warning)` returns the FastAPI app. `controller` has `person`, `press_stop`, `choose_mode` and `state` of the controller. `newest_image()` returns the newest `Image` or `None`. `warning()` returns `None`, `disk_full` or `write_failed`.
+
+**Addresses**
+
+| Address | What it does |
+|---|---|
+| `GET /` | The page, `app/page/index.html`. Its other files come from the same folder, under `/page/` |
+| WebSocket `/ws` | Commands from the page, state to the page |
+| WebSocket `/video` | Each new image as one binary message with the JPEG bytes, looked for every 10 ms. A new connection gets the newest image at once, if there is one. An image is new when it is another `Image` object than the last one sent. A slow reader gets the newest one and misses the ones between |
+
+**Messages on `/ws`**
+
+| From | Message | What happens |
+|---|---|---|
+| Page | `{"type":"drive","speed":40.5,"angle":-12,"presses":3}` every 50 ms | `controller.person(speed, angle, presses)` |
+| Page | `{"type":"stop"}` | `controller.press_stop()` |
+| Page | `{"type":"mode","mode":"manual"}`, or `auto` | `controller.choose_mode(mode)`. When it returns a reason, the page gets `{"type":"refused","reason":"no_video"}` at once |
+| Server | `{"type":"state","mode","reason","video_ok","rover_ok","warning"}` | Every 100 ms, and at once after a connect |
+
+- A message that is not valid is ignored, and the connection stays open: a binary message, wrong JSON, an unknown type or mode, a missing field, a speed or angle that is not a finite number or is too large for one, `presses` that is not a whole number from 0. True and false are not numbers.
+- **Only this laptop, and only our own page.** A web page from the internet could otherwise open `ws://127.0.0.1` in the same browser and drive the rover. So every request must have a `Host` of `127.0.0.1` or `localhost`, with any port, and each WebSocket also an `Origin` that is exactly `http://` and that `Host`. Anything else is refused with 403, before it is accepted; a refused page also does not push out the page that drives. The program binds to 127.0.0.1 only.
+- **One page drives.** A new `/ws` connection takes over. From the moment the new one is accepted, no message of the old one counts. The old one is closed with code 4001.
+- A page that goes away changes nothing by itself; the controller notices the silence.
+
+**Driving with the keyboard**
+
+| Keys (`event.code`) | Effect while held |
+|---|---|
+| `KeyW`, `ArrowUp` | Forward: speed goes up, 0 to 100 in 1.5 s |
+| `KeyS`, `ArrowDown` | Back: a positive speed first falls at 100 in 0.3 s, then it goes to -100 in 1.5 s |
+| `KeyA`, `ArrowLeft` / `KeyD`, `ArrowRight` | Steers left / right |
+| `Space` | STOP |
+
+- Forward while the speed is negative brakes in the same way. Without forward or back, or with both at once, the speed goes to 0 at 100 in 0.3 s.
+- Steering goes from 0 to full in 0.5 s and back to 0 in the same time, with the smooth rule `applySmoothSteer` from carphysics2d. Its MIT copyright note stays with it. Left and right together are straight.
+- While forward or back is held, or the speed is 30 or more in either direction, the page sends that speed, and `angle` goes to 40 at full steering, never more. So the inner wheel slows down but never turns backwards at speed.
+- "Speed" in the line above is the speed from forward and back.
+- Otherwise, with left or right held, the rover turns on the spot: `angle` is 90 or -90, and the speed that is sent is 30 times the steering's size.
+- In every other case it sends the speed, and an `angle` of 40 times the steering. So a turn on the spot ends at once when its key goes up.
+- The sign of `angle` is the sign of the steering, not of the key. With speed 0 the `angle` is 0.
+- `presses` starts at 0 when the page loads, and counts each time one of the eight drive keys goes from up to down. A repeat of a held key does not count. `Space` does not count.
+- All keys count as released, and speed and steering are 0 at once, not slowly: when the window loses focus, when the page is hidden, at STOP, when a mode is chosen, and when `Meta`, `Control` or `Alt` goes down, because the browser then misses the release of other keys. A key that is still held after that does nothing until it is pressed again.
+- In Auto, the page also sends `stop` when the window loses focus or the page is hidden, because the keyboard then no longer reaches it. Auto counts from the click on its button, not only from the next state.
+- **STOP always works.** `Space` is STOP also while other keys are held, with or without `Meta`, `Control` or `Alt`. Without a connection the page remembers the STOP and sends it as the first message when the connection is back. A page that was closed with 4001 connects again at once for a STOP, and then it is the page that drives.
+- The page has no context menu. A right click lets go of all keys, because a menu can hide the release of a key.
+- Other keys together with `Meta`, `Control` or `Alt` are not drive keys. Our keys never scroll the page and never press a button that has the focus.
+- The rates use the real time between two steps, and a step of more than 0.1 s counts as 0.1 s.
+
+**On the screen**
+
+| Element | Content |
+|---|---|
+| `canvas#video` | The newest image, filling the window with its shape kept. What does not fit is cut off at the top only, because the bottom shows the floor right in front of the rover. No page scroll from 1024x640 up |
+| `#no-video` | "No video", large over the picture; visible only while `video_ok` is false |
+| `#arrow-up`, `#arrow-down`, `#arrow-left`, `#arrow-right` | Arrow icons (inline SVG), visible only while a key of that direction is held |
+| `#speed` | The speed bar: `role="meter"`, `aria-valuemin` -100, `aria-valuemax` 100, `aria-valuenow` the whole speed that is sent |
+| `button#manual`, `button#auto`, `button#stop` | The only buttons. `aria-pressed` is `true` on the active mode. STOP is the largest and red |
+| `#camera`, `#rover` | Name and state; `data-ok` is `true` or `false` |
+| `#status` | One sentence from the table below |
+| `#message` | The reason of a refused mode, for 5 seconds or until the next choice |
+| `#warning` | The recorder's warning; visible only while there is one |
+| `#offline` | Visible only without a connection on `/ws` |
+
+There is no steering bar and nothing to click for driving. No text is smaller than 14 px. Everything lies over the edges of the video, so the middle of the picture stays free; only `#no-video` is in the middle.
+
+| Mode and reason | `#status` |
+|---|---|
+| `normal` in Manual / in Auto | "Manual: you drive." / "Auto: the model drives." |
+| `waiting_for_key` | "Manual: press a drive key." |
+| `waiting_for_model` | "Auto: waiting for the model." |
+| Stopped, `program_start` | "Stopped. Choose a mode." |
+| Stopped, `stop_pressed` | "Stopped by you." |
+| Stopped, another reason | "Stopped: " and the cause |
+| Manual or Auto with a cause | "Waiting: " and the cause |
+
+| Reason | Cause |
+|---|---|
+| `page_silent` | "this page was silent." |
+| `rover_silent` | "the rover does not answer." |
+| `image_too_old` | "the video or the model is too slow." |
+| `repeated_drops` | "the connection dropped too often." |
+| `rover_refused` | "the rover refused a command." |
+| `dashboard_stop` | "somebody pressed stop on the rover's page." |
+| `rover_timeout_long` | "the rover's own stop time is too long." |
+| `blocked` | "no free way was found." |
+
+| Element | When | Text |
+|---|---|---|
+| `#message` | `rover_timeout_unknown` | "Auto is not possible: the rover did not say its stop time." |
+| `#message` | `rover_timeout_long` | "Auto is not possible: the rover's own stop time is too long." |
+| `#message` | `no_video` | "Auto is not possible: there is no video." |
+| `#warning` | `disk_full` | "The disk is nearly full. Images are not saved." |
+| `#warning` | `write_failed` | "Recording failed. Some data is not saved." |
+| `#offline` | No connection | "No connection to the program." |
+| `#offline` | Closed with 4001 | "This page was opened somewhere else. Reload to drive here." |
+
+- After a lost connection the page tries again every 0.5 s, on `/ws` and on `/video`. After a close with 4001 it does not try again by itself.
+- While `/ws` is not connected, all keys count as released. After the connection is back, a key that is still held does nothing until it is pressed again.
+- The page works without internet: no outside fonts, scripts or styles.
