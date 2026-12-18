@@ -1,7 +1,6 @@
 /*
  * applySmoothSteer comes from carphysics2d, public/js/Car.js:
  * https://github.com/spacejack/carphysics2d, adapted by Mike Linkovich.
- * Changed here: a plain function, and the way back to the centre is as fast as the way out.
  *
  * The MIT License (MIT)
  *

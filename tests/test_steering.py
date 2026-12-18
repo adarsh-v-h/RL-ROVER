@@ -16,7 +16,6 @@ EDGE = math.radians(SETTINGS.camera_view_deg / 2)
 
 
 def wall(distance, left=-3.0, right=3.0):
-    """Points of a wall straight across, from `left` to `right`, as far as the camera sees them."""
     side = distance * math.tan(EDGE)
     ys = np.linspace(max(left, -side), min(right, side), 30)
     return np.stack([np.full(30, distance), ys], 1)
@@ -28,7 +27,6 @@ def drive(points, count=30, steering=None, start=100.0):
 
 
 def wheels(speed, angle):
-    """The forward and the turning part that the rover link makes of a command."""
     inner = speed * (1 - 2 * abs(angle) / 90)
     turn = (speed - inner) / 2
     return (speed + inner) / 2, math.copysign(turn, angle)
@@ -204,8 +202,6 @@ def test_never_backwards_never_too_fast():
 
 
 class Room:
-    """A 6 x 6 m room with round obstacles, seen and driven like the real rover: late and not exact."""
-
     def __init__(self, seed):
         rng = self.rng = random.Random(seed)
         things = [(rng.uniform(0.5, 5.5), rng.uniform(0.5, 5.5), rng.uniform(0.08, 0.3)) for _ in range(9)]
