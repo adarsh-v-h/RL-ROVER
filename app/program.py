@@ -19,6 +19,7 @@ from app.web import create_app
 
 log = logging.getLogger(__name__)
 
+DEFAULT_PORT = 8000
 LOOP_INTERVAL_S = 0.02
 WEB_START_S = 5.0
 WEB_STOP_S = 2.0
@@ -39,7 +40,7 @@ class Program:
         self,
         settings: Settings,
         depth=None,
-        port: int = 8000,
+        port: int = DEFAULT_PORT,
         say: Callable[[str], None] = print,
     ) -> None:
         self._settings = settings

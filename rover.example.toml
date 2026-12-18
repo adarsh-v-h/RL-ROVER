@@ -41,7 +41,7 @@ full_speed_m_s = 0.5
 # Degrees per second when turning on the spot at speed 100.
 full_turn_deg_s = 290.0
 
-# Folder for the drives, relative to the repo root.
+# Folder for the drives, relative to the folder the program is started in (the repo root when started as in the README).
 recordings_dir = "recordings"
 # Images are no longer saved when less than this many GB are free.
 min_free_gb = 2.0

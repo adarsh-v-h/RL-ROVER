@@ -10,18 +10,21 @@ Full architecture, hardware BOM, and phased plan: see [System Architecture & Spe
 
 ```
 firmware/     Code for the ESP32 main board and the ESP32-CAM (Arduino)
+app/          The laptop program: video in, driving model, recorder, web page
+fakes/        Fake camera and fake rover, to try the program without the rover
+tests/        Tests for the laptop program
 brain/        OpenCV perception, compression, and the driving model (Python)
 backend/      Command arbiter + WebSocket server (Python)
 frontend/     Live dashboard, manual controls, autopilot toggle
 docs/         Project plan, architecture diagrams, data/message schema
 ```
 
+The `brain/`, `backend/` and `frontend/` folders are kept for a later move back to that template.
+
 ## Prerequisites
 
 - **For firmware work:** the Arduino IDE.
-- **For brain/backend/frontend work (once they exist):** Python 3.11+, and
-  Docker (Docker Desktop is easiest) so everyone runs the same dependency
-  versions regardless of laptop OS.
+- **For the laptop program (`app/`):** Python 3.13 and [uv](https://docs.astral.sh/uv/).
 - **Git**, obviously, and ideally add yourself to the repo as a collaborator
   before cloning.
 
@@ -82,6 +85,12 @@ rover_ws_url = "ws://127.0.0.1:8083/"
 ```
 
 `rover.example.toml` lists the other settings that are changed on the day.
+
+To run the tests:
+
+```bash
+uv run pytest
+```
 
 ## Contributing
 See CONTRIBUTING.md

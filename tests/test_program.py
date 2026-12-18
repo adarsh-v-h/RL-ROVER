@@ -46,8 +46,6 @@ def wait_for(check, seconds=5.0):
 
 
 class FreeFloor:
-    """A depth model that sees an empty floor, as the settings describe it."""
-
     def __init__(self, settings):
         rows = (np.arange(60) + 0.5) / 60
         bottom, line = 1 / settings.floor_bottom_m, 1 / settings.floor_line_m
@@ -63,8 +61,6 @@ class FreeFloor:
 
 
 class Page:
-    """The web page: sends what a person does every 50 ms."""
-
     def __init__(self, program):
         host = program.url.split("//")[1].strip("/")
         self.link = connect(f"ws://{host}/ws", origin=f"http://{host}")
