@@ -15,6 +15,7 @@ class Settings:
     auto_max_speed: int = 40
     max_image_age_s: float = 0.5
     page_silence_s: float = 0.3
+    rover_silence_s: float = 0.3
     restart_limit_s: float = 1.0
     drop_window_s: float = 5.0
     blocked_limit_s: float = 5.0
@@ -71,6 +72,7 @@ def _validate(s: Settings) -> None:
     for name in (
         "max_image_age_s",
         "page_silence_s",
+        "rover_silence_s",
         "restart_limit_s",
         "drop_window_s",
         "blocked_limit_s",
