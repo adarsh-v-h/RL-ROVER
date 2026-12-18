@@ -88,6 +88,15 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 | `recordings_dir` | `recordings` | |
 | `min_free_gb` | 2.0 | 0 or more |
 | `model_dir` | `models/depth-anything-v2-small` | |
+| `floor_bottom_m` | 0.25 | above 0 and below `floor_line_m`; metres on the floor from below the lens to the bottom edge of the picture |
+| `floor_line_m` | 0.50 | above 0; the same to the line at three quarters of the picture's height |
+| `camera_view_deg` | 54 | above 0, below 180; the width of the view |
+| `camera_ahead_m` | 0.10 | 0 or more; from the wheels' axle to the camera |
+| `rover_width_m` | 0.24 | above 0 |
+| `side_margin_m` | 0.10 | 0 or more |
+| `full_speed_m_s` | 0.5 | above 0; at speed 100 |
+| `full_turn_deg_s` | 290 | above 0; turning on the spot at speed 100 |
+| `turn_speed` | 20 | whole, 0 to 100 |
 | `rover_protocol` | `websocket` | `websocket` or `http` |
 | `command_interval_s` | 0.05 | above 0 |
 | `reply_timeout_s` | 0.2 | above 0 |
@@ -391,3 +400,46 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 - A folder that is already done is fast, because nothing is compressed twice.
 - It uses all processor cores with a thread pool in the same process, never with child processes. It calls the two functions through the module, as `imagecodecs.jpegxl_encode_jpeg(...)`, and deletes files in the same process.
 - `python -m app.compress` does it for the `recordings_dir` of the settings and prints one line for each drive.
+
+## Model, `app/depth.py`, `app/metres.py`, `app/steering.py`, `app/model.py`
+
+Four parts, each replaceable alone. `x` is metres straight ahead of the camera, `y` is metres to the right.
+
+| Part | Does |
+|---|---|
+| `DepthModel(settings)` in `depth.py` | `look(jpeg)` returns a float32 array of 518 rows and 686 columns with the model's own values: larger is nearer. Bytes that are not an image raise `ValueError`. It uses only local files, and Apple's GPU when there is one |
+| `Floor(settings)` in `metres.py` | `points(near)` takes such an array of any size and returns an array of shape (n, 2) with the `x` and `y` of every obstacle, or `None` when the floor does not fit. No obstacle gives shape (0, 2). It does not change `near` |
+| `Steering(settings)` in `steering.py` | `decide(points, at)` returns `(speed, angle, blocked)`; `at` is the time of the image in seconds. `reset()` forgets everything |
+| `Model(settings, on_answer, depth, now=time.time)` in `model.py` | The thread that joins them. `depth` is a `DepthModel` or anything else with `look` |
+
+**`Floor.points`**
+
+1. The distance of the floor: `floor_bottom_m` is measured on the floor from below the lens to the bottom edge of the picture, `floor_line_m` to the line at three quarters of its height. `1 / distance` is a straight line over the height of the picture, so these two give it for every row. It is zero at the horizon. Row `r` of `H` rows is at `(r + 0.5) / H` of the height.
+2. The fit: for the rows from 72% to 98% of the height, take the median of the middle 60% of the columns. Find `scale` and `shift` so that `scale * near + shift` fits the known `1 / distance` of these rows with the least sum of absolute errors. Then `x = 1 / (scale * near + shift)` for every pixel, cut to 0.05 to 10 m.
+3. The floor does not fit when any value of the picture is not a finite number, all these rows have the same value, `scale` is not above 0, or the median over these rows of `|scale * near + shift - 1 / distance| / (1 / distance)` is above 0.05. The result is `None`.
+4. A pixel is an obstacle when it is nearer than 0.8 times the floor of its row. Rows at or above the horizon have no floor, so there every pixel nearer than 3 m counts. Only rows from 12% of the height above the horizon down to 93% of the height are looked at.
+5. The picture is cut into 40 vertical strips. They are equally wide, or differ by one pixel when the width cannot be divided by 40. A strip has an obstacle when at least 3% of its looked-at pixels are obstacles. Its `x` is the 3rd percentile over the strip, where pixels that are not obstacles count as far away: the pixel at place `floor(0.03 * (count - 1))` of the sorted strip, never a value between two pixels. `y = x * t`, where `t` for strip `q` (0 to 39, left to right) is `(2 * (q + 0.5) / 40 - 1) * tan(camera_view_deg / 2)`. Only `x` below 3 m is given.
+
+**`Steering.decide`**
+
+In all steps, `turn_speed` means the smaller of `turn_speed` and `auto_max_speed`.
+
+1. Obstacles of the last 2 seconds are kept. Before each decision they are moved to where they now are relative to the rover. With `dt` the seconds since the last decision, and `forward` and `turn` the wheel values of the last answer (blocked: `forward` 0, `turn` plus or minus `turn_speed`), the rover drove `forward / 100 * full_speed_m_s * dt` metres straight ahead and then turned `turn / 100 * full_turn_deg_s * dt` degrees, to the right when positive, around the middle of its axle at `(-camera_ahead_m, 0)`. So `x` gets smaller, and a right turn moves a point ahead to the left. After a gap of more than 1 second, or when time goes backwards, everything is forgotten, also the steering direction and being blocked.
+2. For 41 directions, evenly in degrees from the left to the right edge of the view, the open distance is the smallest distance along that direction of all obstacles whose distance sideways from the line is below `rover_width_m / 2 + side_margin_m`. Obstacles more than 2 cm behind the camera along that direction do not count. The most is 3 m.
+3. When no direction is open for at least 0.5 m, or `points` is `None`, the rover is blocked. It turns on the spot to the side with the larger mean open distance, to the right when they are equal: `(turn_speed, 90 or -90, True)`. The left side is the 20 directions left of straight ahead, the right side the 20 on the right. It keeps this side until straight ahead is open for more than 0.9 m and `points` is not `None`. The steering direction is then 0.
+4. Otherwise it takes, of the directions that are open for at least 0.5 m, the one with the best `open / 3 - 0.12 * |direction| / edge - 0.15 * |direction - steering| / edge`, where `edge` is half the view. The steering direction moves 35% of the way to it.
+5. `turn = turn_speed * steering / edge`. `forward` is `auto_max_speed` times `(open - 0.35) / 1.15`, cut to 0 to 1, with the open distance in the steering direction, taken in a straight line between the two nearest directions, and at most `auto_max_speed - |turn|`.
+6. The answer is `speed = forward + |turn|` and `angle = 90 * turn / speed`, cut to -90 to 90, not blocked. With the formula of the rover link this gives exactly this `forward` and `turn` on the wheels. With a speed of 0 the angle is 0.
+
+**`Model`**
+
+- `start()` returns at once. `stop()` ends the thread within 2 seconds, also while `look` hangs. A second `stop()`, or one without `start()`, does nothing.
+- `active(on)`: it works only while it is on, and it starts switched off. Switching it on calls `reset()` of the steering and forgets waiting images. Switching it on again while it is on does nothing.
+- `image(image)` never waits. Only the newest waiting image is kept; older ones are skipped.
+- `on_answer(ModelAnswer)` is called from its thread, for each image it worked on. `at` of the steering is `image.received_at`, `answered_at` comes from `now`, and `took_ms` is the time from the start of the work on this image to the answer. After `active(False)` returns, no answer for an earlier image is handed out.
+- An image that raises an error is skipped without an answer, and the next one is used. An error in `on_answer` does not end the thread.
+
+**`DepthModel`**
+
+- The constructor loads the model from `model_dir` and looks once at an empty picture, so the first real answer is not slow. A missing file raises `FileNotFoundError` with `python -m app.model_files` in the message. It never uses the internet.
+- The input is the picture resized to 686x518 with the image processor settings of the model, for any size and shape of picture.

@@ -23,6 +23,15 @@ class Settings:
     recordings_dir: str = "recordings"
     min_free_gb: float = 2.0
     model_dir: str = "models/depth-anything-v2-small"
+    floor_bottom_m: float = 0.25
+    floor_line_m: float = 0.5
+    camera_view_deg: float = 54.0
+    camera_ahead_m: float = 0.1
+    rover_width_m: float = 0.24
+    side_margin_m: float = 0.1
+    full_speed_m_s: float = 0.5
+    full_turn_deg_s: float = 290.0
+    turn_speed: int = 20
     rover_protocol: str = "websocket"
     command_interval_s: float = 0.05
     reply_timeout_s: float = 0.2
@@ -68,7 +77,8 @@ def _validate(s: Settings) -> None:
         f"min_power ({s.min_power}) must be below max_power ({s.max_power})",
     )
     _in_range("forward_sign", s.forward_sign in (1, -1), "must be 1 or -1")
-    _in_range("auto_max_speed", 0 <= s.auto_max_speed <= 100, "must be 0 to 100")
+    for name in ("auto_max_speed", "turn_speed"):
+        _in_range(name, 0 <= getattr(s, name) <= 100, "must be 0 to 100")
     for name in (
         "max_image_age_s",
         "page_silence_s",
@@ -77,10 +87,23 @@ def _validate(s: Settings) -> None:
         "drop_window_s",
         "blocked_limit_s",
         "max_rover_timeout_ms",
+        "floor_bottom_m",
+        "floor_line_m",
+        "camera_view_deg",
+        "rover_width_m",
+        "full_speed_m_s",
+        "full_turn_deg_s",
         "command_interval_s",
         "reply_timeout_s",
         "decision_life_s",
     ):
         _in_range(name, getattr(s, name) > 0, "must be above 0")
+    _in_range(
+        "floor_bottom_m/floor_line_m",
+        s.floor_bottom_m < s.floor_line_m,
+        f"floor_bottom_m ({s.floor_bottom_m}) must be below floor_line_m ({s.floor_line_m})",
+    )
+    _in_range("camera_view_deg", s.camera_view_deg < 180, "must be below 180")
+    for name in ("camera_ahead_m", "side_margin_m", "min_free_gb"):
+        _in_range(name, getattr(s, name) >= 0, "must be 0 or more")
     _in_range("rover_protocol", s.rover_protocol in ("websocket", "http"), "must be websocket or http")
-    _in_range("min_free_gb", s.min_free_gb >= 0, "must be 0 or more")
