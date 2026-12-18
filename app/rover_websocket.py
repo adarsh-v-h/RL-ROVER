@@ -1,10 +1,14 @@
 import json
+import math
 import socket
 import threading
 import time
+from typing import get_args
 
 from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.sync.client import connect
+
+from app.types import ShadowDecision
 
 CONNECT_TIMEOUT_S = 1.0
 RETRY_PAUSE_S = 0.2
@@ -12,7 +16,7 @@ CLOSE_TIMEOUT_S = 0.2
 JOIN_TIMEOUT_S = 1.3
 WATCH_S = 0.1
 SILENCE_LIMIT_S = 1.0
-SHADOW_DECISIONS = ("left", "forward", "right", "blocked")
+SHADOW_DECISIONS = get_args(ShadowDecision)
 
 
 def _is_int(value) -> bool:
@@ -20,7 +24,7 @@ def _is_int(value) -> bool:
 
 
 def _is_number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 class WebSocketTransport:
@@ -128,7 +132,7 @@ class WebSocketTransport:
             if _is_int(left) and _is_int(right) and isinstance(by, str):
                 self._events.motors(left, right, by)
         elif _is_int(seq):
-            accepted = by == "laptop" and message.get("ok") is not False
+            accepted = by == "laptop"
             self._events.reply(
                 seq,
                 accepted,
