@@ -1,5 +1,6 @@
 import contextlib
 import dataclasses
+import errno
 import io
 import json
 import signal
@@ -10,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -575,3 +577,21 @@ def test_the_clock_starts_at_the_real_time_and_never_jumps(monkeypatch):
 def test_importing_the_program_does_not_load_the_model_library():
     code = "import sys, app.main; sys.exit('torch' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], timeout=30).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("error", "sentence"),
+    [
+        (OSError(errno.EADDRINUSE, "in use"), "Port 8123 is taken"),
+        (
+            PermissionError(errno.EACCES, "denied", "recordings/drive"),
+            "The folder for the recordings could not be made",
+        ),
+        (PermissionError(errno.EACCES, "denied"), "The program could not start"),
+        (PermissionError(errno.EACCES, "denied", "/somewhere/else"), "The program could not start"),
+    ],
+)
+def test_a_start_error_names_its_real_cause(error, sentence):
+    from app.main import _start_failure
+
+    assert _start_failure(error, 8123, Path("recordings")).startswith(sentence)
