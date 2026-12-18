@@ -184,9 +184,9 @@ const notify=(msg)=>{
  clearTimeout(notify.timer);notify.timer=setTimeout(()=>n.style.display="none",3500)
 };
 
-let desiredDirection="release",commandBusy=false,stopAgain=false,commandSequence=0;
+let desiredDirection="release",commandBusy=false,stopAgain=false;
 const requestMove=async(direction)=>{
- const r=await fetch("/move?d="+direction+"&v="+speed+"&n="+(++commandSequence),{cache:"no-store",keepalive:true});
+ const r=await fetch("/move?d="+direction+"&v="+speed,{cache:"no-store",keepalive:true});
  if(!r.ok)throw Error("HTTP "+r.status);
  return (await r.json()).ok
 };
