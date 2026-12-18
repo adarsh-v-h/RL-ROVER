@@ -19,7 +19,13 @@ def test_defaults_match_the_rover_as_built():
     assert (s.min_power, s.max_power) == (65, 190)
     assert s.forward_sign == 1 and s.swap_sides is False
     assert s.auto_max_speed == 40
-    assert (s.max_image_age_s, s.page_silence_s, s.restart_limit_s, s.drop_window_s) == (0.5, 0.3, 1.0, 5.0)
+    assert (s.max_image_age_s, s.page_silence_s, s.rover_silence_s, s.restart_limit_s, s.drop_window_s) == (
+        0.5,
+        0.3,
+        0.3,
+        1.0,
+        5.0,
+    )
     assert s.max_rover_timeout_ms == 300
     assert s.min_free_gb == 2.0
     assert (s.recordings_dir, s.model_dir) == ("recordings", "models/depth-anything-v2-small")
@@ -42,6 +48,7 @@ def test_file_changes_only_the_names_it_has(tmp_path):
         ("auto_max_speed = 101", "auto_max_speed"),
         ("max_image_age_s = 0", "max_image_age_s"),
         ("page_silence_s = -0.1", "page_silence_s"),
+        ("rover_silence_s = -0.1", "rover_silence_s"),
         ("min_free_gb = -1", "min_free_gb"),
         ("blocked_limit_s = 0", "blocked_limit_s"),
         ("command_interval_s = 0", "command_interval_s"),
@@ -56,6 +63,7 @@ def test_file_changes_only_the_names_it_has(tmp_path):
         ("forward_sign = 2", "forward_sign"),
         ("auto_max_speed = -1", "auto_max_speed"),
         ("page_silence_s = 0", "page_silence_s"),
+        ("rover_silence_s = 0", "rover_silence_s"),
         ("restart_limit_s = 0", "restart_limit_s"),
         ("drop_window_s = 0", "drop_window_s"),
         ("max_rover_timeout_ms = 0", "max_rover_timeout_ms"),
