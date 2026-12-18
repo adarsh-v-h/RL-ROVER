@@ -5,6 +5,7 @@ import urllib.error
 import urllib.request
 
 import pytest
+
 from fakes.camera import FakeCamera
 
 ENDED = (OSError, AssertionError, KeyError, http.client.HTTPException)
