@@ -19,7 +19,6 @@ def jpeg(picture):
 
 
 def room(width=320, height=240):
-    """A grey floor up to a light wall, with a dark box standing on the floor at the left."""
     rows, columns = np.mgrid[0:height, 0:width]
     floor = rows > height * 0.5
     shade = np.where(floor, 60 + 120 * (rows / height), 210.0)

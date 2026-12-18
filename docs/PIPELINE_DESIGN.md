@@ -12,7 +12,7 @@ The laptop software starts as one Python program in `app/`. It is split into con
 | 2. Rover link | `rover_link.py` | Sends drive commands to the rover | `backend/` |
 | 3. Controller | `controller.py` | Picks who drives and applies the stop rules | `backend/` |
 | 4. Web page | `web.py`, `page/` | Shows the video and takes the person's controls | `backend/`, `frontend/` |
-| 5. Model | `model.py` | Looks at one image and answers with speed and angle | `brain/` |
+| 5. Model | `depth.py`, `metres.py`, `steering.py`, `model.py` | Looks at one image and answers with speed and angle | `brain/` |
 | 6. Recorder | `recorder.py` | Saves images, decisions, rover replies and shadow decisions | `backend/` |
 
 Rules that keep the later split cheap:
@@ -203,7 +203,7 @@ The model always gets the original JPEG. JPEG XL is only for storing images afte
 
 - It takes the newest image when it is free, and skips the ones in between.
 - It must answer in under 200 ms, because of the 500 ms image limit in the controller.
-- It works at 686x518, close to the size it was trained for. The 320x240 image is enlarged for it. This takes about 78 ms on a MacBook Air M5, so about 12 decisions a second. If the laptop gets hot and slow, a smaller size is one setting.
+- It works at 686x518, close to the size it was trained for. The 320x240 image is enlarged for it. This takes about 78 ms on a MacBook Air M5, so about 12 decisions a second.
 - Its files are stored on the laptop, because there is no internet on the rover's Wi-Fi.
 - When every side is blocked, it stops, then turns slowly on the spot until it finds open floor. If it finds none in 5 seconds, the mode becomes Stopped.
 - The depth model and the steering rule are separate, so each can be replaced alone.

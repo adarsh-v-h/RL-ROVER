@@ -50,7 +50,7 @@ class Steering:
         self._at = at
         self._remember(points, at)
         distances = self._open_distances()
-        self._blocked_side = self._side_when_blocked(distances, points is not None)
+        self._blocked_side = self._next_blocked_side(distances, points is not None)
         if self._blocked_side:
             self._steering = 0.0
             self._forward, self._turn = 0.0, float(self._blocked_side * self._turn_speed)
@@ -83,8 +83,7 @@ class Steering:
         in_the_way = (sideways < self._half_path_m) & (along >= -BEHIND_M)
         return np.where(in_the_way, along, FARTHEST_M).min(axis=0, initial=FARTHEST_M)
 
-    def _side_when_blocked(self, distances: np.ndarray, floor_seen: bool) -> int:
-        """-1 for left, 1 for right, 0 when the rover is not blocked."""
+    def _next_blocked_side(self, distances: np.ndarray, floor_seen: bool) -> int:
         if self._blocked_side:
             free = floor_seen and distances[SIDE_DIRECTIONS] > OPEN_AGAIN_M
             return 0 if free else self._blocked_side

@@ -14,8 +14,6 @@ STOP_JOIN_S = 1.5
 
 
 class Model:
-    """Locks are taken in the order `_handing_out`, `_changed`; `image()` takes only the second."""
-
     def __init__(
         self,
         settings: Settings,

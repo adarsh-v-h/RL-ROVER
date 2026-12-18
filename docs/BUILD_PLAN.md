@@ -411,8 +411,6 @@ Four parts, each replaceable alone. `x` is metres straight ahead of the camera, 
 | `Steering(settings)` in `steering.py` | `decide(points, at)` returns `(speed, angle, blocked)`; `at` is the time of the image in seconds. `reset()` forgets everything |
 | `Model(settings, on_answer, depth, now=time.time)` in `model.py` | The thread that joins them. `depth` is a `DepthModel` or anything else with `look` |
 
-New settings: `floor_bottom_m` 0.25 and `floor_line_m` 0.50 (above 0, bottom below line, and the message names both), `camera_view_deg` 54 (above 0, below 180), `rover_width_m` 0.24 (above 0), `side_margin_m` 0.10 (0 or more), `camera_ahead_m` 0.10 (0 or more; from the wheels' axle to the camera), `full_speed_m_s` 0.5 (above 0), `full_turn_deg_s` 290 (above 0), `turn_speed` 20 (whole, 0 to 100). All but the last may be whole or decimal. They are guesses until somebody measures them on the rover.
-
 **`Floor.points`**
 
 1. The distance of the floor: `floor_bottom_m` is measured on the floor from below the lens to the bottom edge of the picture, `floor_line_m` to the line at three quarters of its height. `1 / distance` is a straight line over the height of the picture, so these two give it for every row. It is zero at the horizon. Row `r` of `H` rows is at `(r + 0.5) / H` of the height.
