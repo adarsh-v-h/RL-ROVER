@@ -4,8 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
-from app.model_files import REPO_ROOT
-from app.settings import load_settings
+from app.settings import load_settings, settings_file
 
 TURN_DEG = 15.0
 WORDS = ("left", "forward", "right", "blocked")
@@ -151,16 +150,18 @@ def _report(folder: Path, result: Comparison) -> str:
     return "\n".join(lines)
 
 
-def write_report(folder: Path) -> Path:
-    text = _report(folder, compare(folder))
+def _write(folder: Path, result: Comparison) -> Path:
     path = folder / "comparison.md"
-    path.write_text(text)
+    path.write_text(_report(folder, result))
     return path
 
 
+def write_report(folder: Path) -> Path:
+    return _write(folder, compare(folder))
+
+
 def _latest_drive() -> Path:
-    toml = REPO_ROOT / "rover.toml"
-    settings = load_settings(toml if toml.is_file() else None)
+    settings = load_settings(settings_file(None))
     base = Path(settings.recordings_dir)
     drives = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
     if not drives:
@@ -171,8 +172,8 @@ def _latest_drive() -> Path:
 def main(argv: list[str]) -> int:
     try:
         folder = Path(argv[0]) if argv else _latest_drive()
-        path = write_report(folder)
         result = compare(folder)
+        path = _write(folder, result)
     except ValueError as error:
         print(error)
         return 1

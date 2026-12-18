@@ -24,7 +24,6 @@ def jpeg(seed):
 
 
 def record(tmp_path, ours=(), shadows=(), images=6, numbered=True):
-    """ours: (image number, angle, blocked, took_ms); shadows: (camera number, decision, confidence)."""
     settings = dataclasses.replace(load_settings(), recordings_dir=str(tmp_path / "rec"))
     recorder = Recorder(settings, free_bytes=lambda folder: 10**12)
     recorder.start()

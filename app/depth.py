@@ -5,8 +5,8 @@ import torch
 from PIL import Image
 from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
-from app.model_files import FILES, REPO_ROOT
-from app.settings import Settings
+from app.model_files import FILES
+from app.settings import REPO_ROOT, Settings
 
 ROWS, COLUMNS = 518, 686
 

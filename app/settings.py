@@ -2,6 +2,8 @@ import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -49,6 +51,11 @@ def _check(name: str, value, default) -> None:
 def _in_range(name: str, ok: bool, rule: str) -> None:
     if not ok:
         raise ValueError(f"{name}: {rule}")
+
+
+def settings_file(given: Path | None) -> Path | None:
+    toml = REPO_ROOT / "rover.toml"
+    return given if given is not None or not toml.is_file() else toml
 
 
 def load_settings(path: str | Path | None = None) -> Settings:
