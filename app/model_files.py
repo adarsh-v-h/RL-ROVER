@@ -3,9 +3,8 @@ import os
 import urllib.request
 from pathlib import Path
 
-from app.settings import load_settings
+from app.settings import REPO_ROOT, load_settings
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY = "depth-anything/Depth-Anything-V2-Small-hf"
 REVISION = "5426e4f0f36572d16453bbda7a8389317b1bef99"
 URL = "https://huggingface.co/{repository}/resolve/{revision}/{file}"

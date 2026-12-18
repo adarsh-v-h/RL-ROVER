@@ -9,10 +9,10 @@ import uvicorn
 from app.clock import steady_clock
 from app.controller import Controller
 from app.model import Model
-from app.model_files import FILES, REPO_ROOT
+from app.model_files import FILES
 from app.recorder import Recorder
 from app.rover_link import RoverLink
-from app.settings import Settings
+from app.settings import REPO_ROOT, Settings
 from app.types import Drop, Image, ModelAnswer, Sent, ShadowAnswer
 from app.video_receiver import VideoReceiver
 from app.web import create_app

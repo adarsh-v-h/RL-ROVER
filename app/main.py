@@ -9,17 +9,10 @@ import webbrowser
 from pathlib import Path
 
 from app.compress import compress_all, compress_drive
-from app.model_files import REPO_ROOT
 from app.program import DEFAULT_PORT, Program
-from app.settings import load_settings
+from app.settings import load_settings, settings_file
 
 say = functools.partial(print, flush=True)
-
-
-def _settings_path(given: Path | None) -> Path | None:
-    if given is None and (REPO_ROOT / "rover.toml").is_file():
-        return REPO_ROOT / "rover.toml"
-    return given
 
 
 def _start_failure(error: OSError, port: int, recordings_dir: Path) -> str:
@@ -51,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the page")
     args = parser.parse_args(argv)
-    path = _settings_path(args.settings)
+    path = settings_file(args.settings)
     try:
         settings = load_settings(path)
     except FileNotFoundError:
