@@ -80,6 +80,7 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 | `auto_max_speed` | 40 | 0 to 100 |
 | `max_image_age_s` | 0.5 | above 0 |
 | `page_silence_s` | 0.3 | above 0 |
+| `rover_silence_s` | 0.3 | above 0 |
 | `restart_limit_s` | 1.0 | above 0 |
 | `drop_window_s` | 5.0 | above 0 |
 | `blocked_limit_s` | 5.0 | above 0 |
@@ -226,7 +227,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 | Problem | Begins when | Counts from | Reason | In |
 |---|---|---|---|---|
 | The page is silent | No `person` message for more than `page_silence_s` | The last message | `page_silent` | both |
-| The rover is silent | No `accepted` command for more than 0.3 s | `replied_at` of the last accepted one | `rover_silent` | both |
+| The rover is silent | No `accepted` command for more than `rover_silence_s` | `replied_at` of the last accepted one | `rover_silent` | both |
 | The image is too old | The image of the newest answer arrived more than `max_image_age_s` ago | `image_received_at` of that answer | `image_too_old` | Auto |
 
 - Without such an event since the mode was chosen, the time counts from the choice.
@@ -244,7 +245,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 **Drops**
 
-Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than 0.3 s. Neither counts before the first image or the first accepted command since the program started.
+Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than `rover_silence_s`. Neither counts before the first image or the first accepted command since the program started.
 
 - `close()` is called last, after every other part has stopped.
 - A drop starts when one of them is lost; `started_at` is the last good moment of the first one. It ends when both are good again; `ended_at` is the moment of the event that did this.

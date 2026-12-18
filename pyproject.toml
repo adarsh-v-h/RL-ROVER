@@ -12,6 +12,7 @@ dependencies = [
     "torch",
     "transformers",
     "imagecodecs",
+    "starlette>=1.10.0",
 ]
 
 [dependency-groups]
