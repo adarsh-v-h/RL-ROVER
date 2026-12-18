@@ -78,4 +78,4 @@ def test_a_missing_file_is_an_error(tmp_path):
 
 def test_settings_cannot_change_while_driving():
     with pytest.raises(dataclasses.FrozenInstanceError):
-        load_settings().min_power = 10  # type: ignore[misc]
+        load_settings().min_power = 10
