@@ -379,7 +379,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 | Function | Does |
 |---|---|
 | `compress_drive(folder)` | Turns every JPEG of one drive into JPEG XL and returns `(done, kept)`: how many are now `.jxl` from this call, and how many stay JPEG. Rows with `file` NULL are not counted |
-| `compress_all(recordings_dir, on_drive=None)` | Does it for every folder in it that has a `drive.db`, sorted by folder name; calls `on_drive(folder, done, kept)` after each one that worked. A drive that fails does not stop the others. A missing `recordings_dir` is fine |
+| `compress_all(recordings_dir, on_drive=None)` | Does it for every folder in it that has a `drive.db`, sorted by folder name; calls `on_drive(folder, done, kept)` after each one that worked. A drive that fails is reported in the log and the others still go on. A missing `recordings_dir` is fine |
 | `read_image(folder, file)` | The original JPEG bytes of an image, for a `file` that ends in `.jpg` or in `.jxl`. A path that is not a file directly in the drive's `images/` folder raises `ValueError` |
 
 - For each `images/NNN.jpg`: write `images/NNN.jxl`, read it back from the disk, turn it back into the JPEG and compare all bytes. Only when they are equal, `file` in its row becomes the `.jxl` path, and after that the JPEG is deleted. Images may share one database change in groups of up to 100; then all their JPEGs are deleted after it. The `.jxl` is flushed with `os.fsync` before the change, and the database is opened with `synchronous=FULL`, so a power cut loses nothing either. It uses `jpegxl_encode_jpeg` and `jpegxl_decode_jpeg` of `imagecodecs`.

@@ -99,9 +99,21 @@ INSERTS = {
 def _sent_values(s: Sent) -> tuple:
     d, c = s.decision, s.decision.command
     return (
-        s.sent_at, d.mode, d.decided_by, d.reason, d.image_number, c.speed, c.angle, int(c.stop),
-        s.left_power, s.right_power, s.result, s.replied_at, s.reply_left, s.reply_right,
-    )  # fmt: skip
+        s.sent_at,
+        d.mode,
+        d.decided_by,
+        d.reason,
+        d.image_number,
+        c.speed,
+        c.angle,
+        int(c.stop),
+        s.left_power,
+        s.right_power,
+        s.result,
+        s.replied_at,
+        s.reply_left,
+        s.reply_right,
+    )
 
 
 class Recorder:
@@ -229,9 +241,14 @@ class Recorder:
             )
         if kind == "shadow":
             return (
-                item.received_at, item.camera_number, item.decision,
-                item.score_left, item.score_centre, item.score_right, item.confidence,
-            )  # fmt: skip
+                item.received_at,
+                item.camera_number,
+                item.decision,
+                item.score_left,
+                item.score_centre,
+                item.score_right,
+                item.confidence,
+            )
         if kind == "drop":
             return (item.started_at, item.ended_at, item.lost, item.action)
         return item

@@ -13,7 +13,7 @@ The laptop software starts as one Python program in `app/`. It is split into con
 | 3. Controller | `controller.py` | Picks who drives and applies the stop rules | `backend/` |
 | 4. Web page | `web.py`, `page/` | Shows the video and takes the person's controls | `backend/`, `frontend/` |
 | 5. Model | `model.py` | Looks at one image and answers with speed and angle | `brain/` |
-| 6. Recorder | `recorder.py` | Saves images, decisions, rover replies and shadow decisions | `backend/` |
+| 6. Recorder | `recorder.py`, `compress.py` | Saves images, decisions, rover replies and shadow decisions | `backend/` |
 
 Rules that keep the later split cheap:
 
