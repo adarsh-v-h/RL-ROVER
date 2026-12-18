@@ -12,7 +12,7 @@
 
 namespace {
 
-WebServer server(80);
+WebServer server(DASHBOARD_PORT);
 int maxSpeed = START_SPEED;
 
 void sendJson(const JsonDocument& reply) {
@@ -47,7 +47,9 @@ void handleRelease() {
 void handleMove() {
   const String direction = server.arg("d");
   const int v = server.hasArg("v") ? constrain(server.arg("v").toInt(), 0, 255) : maxSpeed;
-  const int slow = (int)(v * 0.55f);
+  maxSpeed = v;
+  shadowSetMaxSpeed(v);
+  const int slow = (int)(v * DASHBOARD_TURN_RATIO);
 
   if (direction == "F") sendOk(motorsFromDashboard(v, v));
   else if (direction == "B") sendOk(motorsFromDashboard(-v, -v));
@@ -64,17 +66,6 @@ void handleDrive() {
   reply["ok"] = ok;
   reply["left"] = motors.left;
   reply["right"] = motors.right;
-  sendJson(reply);
-}
-
-void handleSpeed() {
-  if (server.hasArg("v")) {
-    maxSpeed = constrain(server.arg("v").toInt(), 0, 255);
-    shadowSetMaxSpeed(maxSpeed);
-  }
-  JsonDocument reply;
-  reply["ok"] = true;
-  reply["speed"] = maxSpeed;
   sendJson(reply);
 }
 
@@ -114,7 +105,6 @@ void dashboardBegin() {
   server.on("/", HTTP_GET, handlePage);
   server.on("/move", HTTP_GET, handleMove);
   server.on("/api/drive", HTTP_GET, handleDrive);
-  server.on("/speed", HTTP_GET, handleSpeed);
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/auto/stop", HTTP_POST, handleStop);
   server.on("/auto/status", HTTP_GET, handleShadowStatus);

@@ -39,7 +39,6 @@ class Driver:
             self.page.keyboard.up(key)
 
     def after(self, seconds):
-        """What the page sent in the next `seconds`."""
         start = len(self.site.controller.persons)
         self.page.wait_for_timeout(seconds * 1000)
         return self.site.controller.persons[start:]
@@ -205,7 +204,7 @@ def test_everything_is_let_go_at_once(drive, how):
     else:
         drive.down(how)
     drive.after(0.12)
-    drive.down("KeyW")  # the key is still held, so the browser only repeats it
+    drive.down("KeyW")
     sent = drive.after(0.5)
     assert {(speed, angle) for speed, angle, _ in sent} == {(0, 0)}
     changed = [(speed, angle) for speed, angle, _ in drive.site.controller.persons[start:]]

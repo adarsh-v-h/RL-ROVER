@@ -1,16 +1,24 @@
 #pragma once
 
 #include <Arduino.h>
+#include <esp_camera.h>
 
-// Change these on the day if the picture is wrong. firmware/README.md says which one.
 constexpr bool FLIP_VERTICAL = true;
 constexpr bool MIRROR = false;
 
-// Wi-Fi of the main board.
 constexpr char WIFI_NAME[] = "ROVER_CONTROL";
 constexpr char WIFI_PASSWORD[] = "rover12345";
-const IPAddress CAMERA_ADDRESS(192, 168, 4, 50);
-const IPAddress ROVER_ADDRESS(192, 168, 4, 1);
+#define CAMERA_ADDRESS_TEXT "192.168.4.50"
+#define ROVER_ADDRESS_TEXT "192.168.4.1"
+
+inline IPAddress addressFrom(const char* text) {
+  IPAddress address;
+  address.fromString(text);
+  return address;
+}
+
+const IPAddress CAMERA_ADDRESS = addressFrom(CAMERA_ADDRESS_TEXT);
+const IPAddress ROVER_ADDRESS = addressFrom(ROVER_ADDRESS_TEXT);
 const IPAddress NETWORK_MASK(255, 255, 255, 0);
 constexpr uint32_t WIFI_CONNECT_MS = 20000;
 constexpr uint32_t WIFI_RETRY_MS = 3000;
@@ -19,22 +27,21 @@ constexpr uint32_t WIFI_RETRY_MS = 3000;
 constexpr int SENSOR_JPEG_QUALITY = 12;
 constexpr int SOFTWARE_JPEG_QUALITY = 75;
 
-// Time between two pictures. 40 ms is 25 a second.
 constexpr uint32_t PICTURE_INTERVAL_MS = 40;
 
-// After this time without a stream reader, /latest gives the newest picture.
 constexpr uint32_t STREAM_UNREAD_MS = 2000;
 
-// After this time without a new picture, the stream closes and /latest says that there is none.
 constexpr uint32_t PICTURE_TOO_OLD_MS = 2000;
 
-// A reader that takes no data for this long is gone.
 constexpr uint32_t READER_GONE_MS = 2000;
 
 constexpr uint16_t STREAM_PORT = 80;
 constexpr uint16_t LATEST_PORT = 81;
+constexpr uint16_t STREAM_CONTROL_PORT = 32768;
+constexpr uint16_t LATEST_CONTROL_PORT = 32769;
+constexpr uint32_t CAMERA_XCLK_HZ = 20000000;
+constexpr framesize_t CAMERA_FRAME_SIZE = FRAMESIZE_QVGA;
 
-// Pins of the AI-Thinker ESP32-CAM.
 constexpr int PIN_PWDN = 32;
 constexpr int PIN_RESET = -1;
 constexpr int PIN_XCLK = 0;

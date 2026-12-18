@@ -13,7 +13,6 @@ TAN = math.tan(math.radians(SETTINGS.camera_view_deg / 2))
 
 
 def scene(*boxes, scale=3.0, shift=0.7, noise=0.0, height=H, width=W, settings=SETTINGS):
-    """What a depth model sees: a floor, a wall at 8 m and boxes (distance, left, right) in metres."""
     rows = (np.arange(height) + 0.5) / height
     bottom, line = 1 / settings.floor_bottom_m, 1 / settings.floor_line_m
     floor = line + (bottom - line) * (rows - 0.75) / 0.25

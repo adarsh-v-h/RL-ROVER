@@ -7,7 +7,6 @@ from dataclasses import dataclass, replace
 from app.settings import Settings
 from app.types import Command, Decision, Drop, Lost, Mode, ModelAnswer, Sent
 
-ROVER_SILENCE_S = 0.3
 ROUNDING_S = 1e-5
 STOP = Command(0, 0, True)
 DROP_STOPS = ("rover_silent", "image_too_old", "repeated_drops")
@@ -41,13 +40,11 @@ class _Problem:
 
 
 class _Problems:
-    """The problems of the mode that is active, in the order in which they decide."""
-
     def __init__(self, settings: Settings) -> None:
         self._restart_limit_s = settings.restart_limit_s
         self._window_s = settings.drop_window_s
         self.page = _Problem("page_silent", settings.page_silence_s)
-        self.rover = _Problem("rover_silent", ROVER_SILENCE_S)
+        self.rover = _Problem("rover_silent", settings.rover_silence_s)
         self.image = _Problem("image_too_old", settings.max_image_age_s)
         self._watched: list[_Problem] = []
         self._ended: list[tuple[float, float]] = []
@@ -105,11 +102,9 @@ class _Signal:
 
 
 class _Drops:
-    """Lost video and lost commands since the program started, in every mode."""
-
     def __init__(self, settings: Settings) -> None:
         self.video = _Signal("video", settings.max_image_age_s)
-        self.commands = _Signal("commands", ROVER_SILENCE_S)
+        self.commands = _Signal("commands", settings.rover_silence_s)
         self.open: Drop | None = None
         self._opened_at = 0.0
 
@@ -263,7 +258,6 @@ class Controller:
             self._on_drop(drop)
 
     def _catch_up(self) -> float:
-        """Applies what time alone has changed. Every call does this first, so rare calls miss nothing."""
         now = self._now()
         self._drops.watch(now)
         if self._mode != "stopped":

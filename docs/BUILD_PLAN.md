@@ -80,6 +80,7 @@ The powers, `forward_sign`, `auto_max_speed` and `max_rover_timeout_ms` are whol
 | `auto_max_speed` | 40 | 0 to 100 |
 | `max_image_age_s` | 0.5 | above 0 |
 | `page_silence_s` | 0.3 | above 0 |
+| `rover_silence_s` | 0.3 | above 0 |
 | `restart_limit_s` | 1.0 | above 0 |
 | `drop_window_s` | 5.0 | above 0 |
 | `blocked_limit_s` | 5.0 | above 0 |
@@ -235,7 +236,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 | Problem | Begins when | Counts from | Reason | In |
 |---|---|---|---|---|
 | The page is silent | No `person` message for more than `page_silence_s` | The last message | `page_silent` | both |
-| The rover is silent | No `accepted` command for more than 0.3 s | `replied_at` of the last accepted one | `rover_silent` | both |
+| The rover is silent | No `accepted` command for more than `rover_silence_s` | `replied_at` of the last accepted one | `rover_silent` | both |
 | The image is too old | The image of the newest answer arrived more than `max_image_age_s` ago | `image_received_at` of that answer | `image_too_old` | Auto |
 
 - Without such an event since the mode was chosen, the time counts from the choice.
@@ -253,7 +254,7 @@ New settings: `rover_protocol` is `websocket` (default) or `http`. `http` uses `
 
 **Drops**
 
-Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than 0.3 s. Neither counts before the first image or the first accepted command since the program started.
+Drops are watched in every mode, also in `stopped`. Video is lost when the newest image is older than `max_image_age_s`. Commands are lost when the last accepted command is older than `rover_silence_s`. Neither counts before the first image or the first accepted command since the program started.
 
 - `close()` is called when the program ends. After it, no drop is reported any more.
 - When two `decide()` calls are more than `restart_limit_s` apart in Manual or Auto, counted from the choice of the mode at the earliest, the mode goes to `stopped` with the reason `program_silent`. So after a freeze or after the laptop's sleep, the rover never drives on by itself.
@@ -391,7 +392,7 @@ There is no steering bar and nothing to click for driving. No text is smaller th
 | Function | Does |
 |---|---|
 | `compress_drive(folder)` | Turns every JPEG of one drive into JPEG XL and returns `(done, kept)`: how many are now `.jxl` from this call, and how many stay JPEG. Rows with `file` NULL are not counted |
-| `compress_all(recordings_dir, on_drive=None)` | Does it for every folder in it that has a `drive.db`, sorted by folder name; calls `on_drive(folder, done, kept)` after each one that worked. A drive that fails does not stop the others. A missing `recordings_dir` is fine |
+| `compress_all(recordings_dir, on_drive=None)` | Does it for every folder in it that has a `drive.db`, sorted by folder name; calls `on_drive(folder, done, kept)` after each one that worked. A drive that fails is reported in the log and the others still go on. A missing `recordings_dir` is fine |
 | `read_image(folder, file)` | The original JPEG bytes of an image, for a `file` that ends in `.jpg` or in `.jxl`. A path that is not a file directly in the drive's `images/` folder raises `ValueError` |
 
 - For each `images/NNN.jpg`: write `images/NNN.jxl`, read it back from the disk, turn it back into the JPEG and compare all bytes. Only when they are equal, `file` in its row becomes the `.jxl` path, and after that the JPEG is deleted. Images may share one database change in groups of up to 100; then all their JPEGs are deleted after it. The `.jxl` is flushed with `os.fsync` before the change, and the database is opened with `synchronous=FULL`, so a power cut loses nothing either. It uses `jpegxl_encode_jpeg` and `jpegxl_decode_jpeg` of `imagecodecs`.
@@ -413,8 +414,6 @@ Four parts, each replaceable alone. `x` is metres straight ahead of the camera, 
 | `Floor(settings)` in `metres.py` | `points(near)` takes such an array of any size and returns an array of shape (n, 2) with the `x` and `y` of every obstacle, or `None` when the floor does not fit. No obstacle gives shape (0, 2). It does not change `near` |
 | `Steering(settings)` in `steering.py` | `decide(points, at)` returns `(speed, angle, blocked)`; `at` is the time of the image in seconds. `reset()` forgets everything |
 | `Model(settings, on_answer, depth, now=time.time)` in `model.py` | The thread that joins them. `depth` is a `DepthModel` or anything else with `look` |
-
-New settings: `floor_bottom_m` 0.25 and `floor_line_m` 0.50 (above 0, bottom below line, and the message names both), `camera_view_deg` 54 (above 0, below 180), `rover_width_m` 0.24 (above 0), `side_margin_m` 0.10 (0 or more), `camera_ahead_m` 0.10 (0 or more; from the wheels' axle to the camera), `full_speed_m_s` 0.5 (above 0), `full_turn_deg_s` 290 (above 0), `turn_speed` 20 (whole, 0 to 100). All but the last may be whole or decimal. They are guesses until somebody measures them on the rover.
 
 **`Floor.points`**
 

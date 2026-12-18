@@ -86,7 +86,7 @@ void motorTask(void*) {
 bool attachMotor(const MotorPins& pins) {
   pinMode(pins.in1, OUTPUT);
   pinMode(pins.in2, OUTPUT);
-  const bool ok = ledcAttach(pins.pwm, 1000, 8);
+  const bool ok = ledcAttach(pins.pwm, MOTOR_PWM_HZ, MOTOR_PWM_BITS);
   writeMotor(pins, 0);
   return ok;
 }

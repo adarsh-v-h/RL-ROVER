@@ -21,7 +21,6 @@ ShadowDecisionFn giveDecision;
 QueueHandle_t statusBox;
 std::atomic<int> maxSpeed{START_SPEED};
 
-// Fills jpegBuffer. `image` goes in as the last analysed number and comes out as the new one.
 Fetch fetchLatest(HTTPClient& http, WiFiClient& connection, uint32_t& image, const char*& error) {
   http.begin(connection, CAMERA_LATEST_URL);
   const int code = http.GET();
