@@ -21,7 +21,6 @@ static int8_t previousCandidate = -1;
 static const float MIN_CORRIDOR_FREE_SCORE = 0.30f;
 static const int EDGE_THRESHOLD = 24;
 
-// RGB565 to 8-bit luminance.
 static inline uint8_t pixelLuma(uint16_t c) {
   const uint8_t r = ((c >> 11) & 0x1F) * 255 / 31;
   const uint8_t g = ((c >> 5) & 0x3F) * 255 / 63;
@@ -29,7 +28,6 @@ static inline uint8_t pixelLuma(uint16_t c) {
   return (uint8_t)((77U*r + 150U*g + 29U*b) >> 8);
 }
 
-// JPEGDEC callback. Only the bottom 25% of the frame is analysed.
 static int JPEGDraw(JPEGDRAW *pDraw) {
   uint16_t *pixels = pDraw->pPixels;
   const int imageW = jpeg.getWidth();
@@ -174,7 +172,6 @@ bool analyseJpegFrame(uint8_t *data, size_t length, int maxSpeed, ShadowDecision
   result.centreScore = physicalFree[1];
   result.rightScore = physicalFree[2];
 
-  // Prefer centre when scores are tied.
   int best = 1;
 
   if (physicalFree[0] > physicalFree[best]) best = 0;
@@ -223,7 +220,6 @@ bool analyseJpegFrame(uint8_t *data, size_t length, int maxSpeed, ShadowDecision
 
     const float advantage = physicalFree[best] - physicalFree[second];
 
-    // Avoid rapid left-right oscillation when scores are almost equal.
     if (candidate != previousCandidate &&
         advantage < 0.045f &&
         previousCandidate >= 0 &&

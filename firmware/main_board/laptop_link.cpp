@@ -102,8 +102,8 @@ void linkTask(void*) {
 
 bool linkBegin(LaptopCommandFn onCommand) {
   giveCommand = onCommand;
-  motorReports = xQueueCreate(24, sizeof(MotorReport));
-  shadowDecisions = xQueueCreate(8, sizeof(ShadowDecision));
+  motorReports = xQueueCreate(MOTOR_REPORT_QUEUE_LENGTH, sizeof(MotorReport));
+  shadowDecisions = xQueueCreate(SHADOW_QUEUE_LENGTH, sizeof(ShadowDecision));
   if (!motorReports || !shadowDecisions) return false;
   return xTaskCreatePinnedToCore(linkTask, "laptop", 8192, nullptr, LAPTOP_TASK_PRIORITY, nullptr, CONTROL_TASK_CORE) == pdPASS;
 }

@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 from collections.abc import Callable
@@ -7,6 +8,8 @@ from pathlib import Path
 import imagecodecs
 
 from app.settings import load_settings
+
+log = logging.getLogger(__name__)
 
 GROUP = 100
 
@@ -83,6 +86,7 @@ def compress_all(
         try:
             done, kept = compress_drive(folder)
         except Exception:
+            log.exception("compressing %s failed", folder.name)
             continue
         if on_drive:
             on_drive(folder, done, kept)

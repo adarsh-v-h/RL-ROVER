@@ -1,4 +1,5 @@
 import http.client
+import logging
 import socket
 import threading
 import time
@@ -7,11 +8,14 @@ from urllib.parse import urlsplit
 
 from app.types import Image
 
+log = logging.getLogger(__name__)
+
 MAX_JPEG_BYTES = 1_000_000
 MAX_LINE_BYTES = 1024
 MAX_HEADER_LINES = 32
 CONNECT_TIMEOUT_S = 1.0
 RETRY_PAUSE_S = 0.2
+JOIN_TIMEOUT_S = 2.0
 
 
 class _BadStream(Exception):
@@ -49,7 +53,7 @@ class VideoReceiver:
             if self._sock is not None:
                 self._shutdown(self._sock)
         if self._thread.is_alive() and threading.current_thread() is not self._thread:
-            self._thread.join(2.0)
+            self._thread.join(JOIN_TIMEOUT_S)
 
     @staticmethod
     def _shutdown(sock: socket.socket) -> None:
@@ -137,4 +141,4 @@ class VideoReceiver:
             try:
                 self._on_image(image)
             except Exception:
-                pass
+                log.exception("an image receiver failed")

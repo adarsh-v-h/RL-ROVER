@@ -1,7 +1,3 @@
-// Main board of the rover: ESP32 Dev Module with a TB6612FNG motor driver.
-// It hosts the Wi-Fi, moves the motors for the laptop or the dashboard, and runs the math model in shadow.
-// Libraries, board settings and tests: firmware/README.md. Values to change on the day: config.h.
-
 #include <WiFi.h>
 
 #include "config.h"
@@ -9,9 +5,6 @@
 #include "laptop_link.h"
 #include "motors.h"
 #include "shadow.h"
-
-const IPAddress ROVER_ADDRESS(192, 168, 4, 1);
-const IPAddress NETWORK_MASK(255, 255, 255, 0);
 
 void startWifi() {
   WiFi.mode(WIFI_AP);
@@ -44,8 +37,8 @@ void setup() {
   Serial.println();
   Serial.println("MAIN BOARD READY");
   Serial.printf("Wi-Fi:     %s\n", WIFI_NAME);
-  Serial.println("Dashboard: http://192.168.4.1/");
-  Serial.printf("Laptop:    ws://192.168.4.1:%u/\n", LAPTOP_PORT);
+  Serial.printf("Dashboard: http://%s:%u/\n", ROVER_ADDRESS_TEXT, DASHBOARD_PORT);
+  Serial.printf("Laptop:    ws://%s:%u/\n", ROVER_ADDRESS_TEXT, LAPTOP_PORT);
   Serial.printf("Motors:    reversed %s, stop after %lu ms without the laptop\n", MOTORS_REVERSED ? "yes" : "no",
                 (unsigned long)LAPTOP_TIMEOUT_MS);
 }

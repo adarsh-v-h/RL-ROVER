@@ -12,8 +12,6 @@ STOP = Command(0, 0, True)
 
 
 class World:
-    """Everything around the controller, one step of 50 ms at a time."""
-
     def __init__(self, **changes):
         self.time = 1000.0
         self.drops = []

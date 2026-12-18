@@ -34,8 +34,8 @@ camera_config_t pinConfig() {
   config.pin_sccb_scl = PIN_SIOC;
   config.pin_pwdn = PIN_PWDN;
   config.pin_reset = PIN_RESET;
-  config.xclk_freq_hz = 20000000;
-  config.frame_size = FRAMESIZE_QVGA;
+  config.xclk_freq_hz = CAMERA_XCLK_HZ;
+  config.frame_size = CAMERA_FRAME_SIZE;
   config.jpeg_quality = SENSOR_JPEG_QUALITY;
   return config;
 }

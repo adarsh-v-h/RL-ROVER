@@ -28,14 +28,12 @@ def _between(places: np.ndarray, low: float, high: float) -> np.ndarray:
 
 
 def _slope_of_error(scale: float, near: np.ndarray, inverse: np.ndarray) -> float:
-    """How the least sum of absolute errors changes with the scale, when the shift is the best one."""
     order = np.argsort(inverse - scale * near)
     half = len(near) // 2
     return near[order[:half]].sum() - near[order[-half:]].sum()
 
 
 def _fit(near: np.ndarray, inverse: np.ndarray) -> tuple[float, float] | None:
-    """Scale and shift with the least sum of absolute errors, or None when the scale is not above 0."""
     if len(near) < 2 or np.ptp(near) == 0 or _slope_of_error(0.0, near, inverse) >= 0:
         return None
     low, high = 0.0, np.ptp(inverse) / np.ptp(near)

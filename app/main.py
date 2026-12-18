@@ -9,18 +9,20 @@ import webbrowser
 from pathlib import Path
 
 from app.compress import compress_all, compress_drive
-from app.program import Program
+from app.program import DEFAULT_PORT, Program
 from app.settings import load_settings, settings_file
 
 say = functools.partial(print, flush=True)
 
 
-def _start_failure(error: OSError, port: int) -> str:
+def _start_failure(error: OSError, port: int, recordings_dir: Path) -> str:
     if error.errno == errno.EADDRINUSE:
         return f"Port {port} is taken: another copy of the program may be running."
     if isinstance(error, FileNotFoundError):
         return str(error)
-    return f"The folder for the recordings could not be made: {error}."
+    if error.filename is not None and Path(os.fsdecode(error.filename)).is_relative_to(recordings_dir):
+        return f"The folder for the recordings could not be made: {error}."
+    return f"The program could not start: {error}."
 
 
 def _fail(sentence: str) -> int:
@@ -39,7 +41,7 @@ def _compress_last(folder: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.main")
     parser.add_argument("--settings", type=Path, help="settings file, default rover.toml in the repo root")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--no-browser", action="store_true", help="do not open the page")
     args = parser.parse_args(argv)
     path = settings_file(args.settings)
@@ -66,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         program.start()
     except OSError as error:
-        return _fail(_start_failure(error, args.port))
+        return _fail(_start_failure(error, args.port, Path(settings.recordings_dir)))
     try:
         say(f"The page: {program.url}")
         if not args.no_browser:

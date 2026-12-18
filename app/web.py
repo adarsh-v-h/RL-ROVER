@@ -26,8 +26,6 @@ PAGE_HEADERS = {
 
 
 class _OwnPageOnly:
-    """Refuses every request that does not come from this laptop and from our own page."""
-
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
 
@@ -66,7 +64,6 @@ def _read(text: str | None) -> object:
 
 
 def _obey(controller: Controller, text: str | None) -> str | None:
-    """Carries out one message of the page and returns the reason when a mode is refused."""
     match _read(text):
         case {"type": "stop"}:
             controller.press_stop()
@@ -83,7 +80,6 @@ async def _talk(
     send_all: Callable[[], Awaitable[None]],
     on_text: Callable[[str | None], Awaitable[None]],
 ) -> None:
-    """Sends and receives side by side until the other side is gone."""
 
     async def send_until_gone() -> None:
         try:

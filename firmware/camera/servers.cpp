@@ -128,8 +128,8 @@ bool addPage(httpd_handle_t server, const char* path, esp_err_t (*handler)(httpd
 }  // namespace
 
 bool serversBegin() {
-  const httpd_handle_t stream = startServer(STREAM_PORT, 32768);
-  const httpd_handle_t latest = startServer(LATEST_PORT, 32769);
+  const httpd_handle_t stream = startServer(STREAM_PORT, STREAM_CONTROL_PORT);
+  const httpd_handle_t latest = startServer(LATEST_PORT, LATEST_CONTROL_PORT);
   return stream && latest && addPage(stream, "/", handleTestPage) && addPage(stream, "/stream", handleStream) &&
          addPage(latest, "/latest", handleLatest);
 }
