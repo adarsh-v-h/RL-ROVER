@@ -6,9 +6,6 @@
 #include "motors.h"
 #include "shadow.h"
 
-const IPAddress ROVER_ADDRESS(192, 168, 4, 1);
-const IPAddress NETWORK_MASK(255, 255, 255, 0);
-
 void startWifi() {
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);
@@ -40,8 +37,8 @@ void setup() {
   Serial.println();
   Serial.println("MAIN BOARD READY");
   Serial.printf("Wi-Fi:     %s\n", WIFI_NAME);
-  Serial.println("Dashboard: http://192.168.4.1/");
-  Serial.printf("Laptop:    ws://192.168.4.1:%u/\n", LAPTOP_PORT);
+  Serial.printf("Dashboard: http://%s:%u/\n", ROVER_ADDRESS_TEXT, DASHBOARD_PORT);
+  Serial.printf("Laptop:    ws://%s:%u/\n", ROVER_ADDRESS_TEXT, LAPTOP_PORT);
   Serial.printf("Motors:    reversed %s, stop after %lu ms without the laptop\n", MOTORS_REVERSED ? "yes" : "no",
                 (unsigned long)LAPTOP_TIMEOUT_MS);
 }

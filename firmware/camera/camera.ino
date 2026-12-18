@@ -39,9 +39,9 @@ void setup() {
   requireStarted(serversBegin(), "web servers");
 
   Serial.println("CAMERA READY");
-  Serial.println("Test page: http://192.168.4.50/");
-  Serial.println("Stream:    http://192.168.4.50/stream");
-  Serial.println("Latest:    http://192.168.4.50:81/latest");
+  Serial.printf("Test page: http://%s:%u/\n", CAMERA_ADDRESS_TEXT, STREAM_PORT);
+  Serial.printf("Stream:    http://%s:%u/stream\n", CAMERA_ADDRESS_TEXT, STREAM_PORT);
+  Serial.printf("Latest:    http://%s:%u/latest\n", CAMERA_ADDRESS_TEXT, LATEST_PORT);
 }
 
 void loop() {
