@@ -1,7 +1,3 @@
-// Main board of the rover: ESP32 Dev Module with a TB6612FNG motor driver.
-// It hosts the Wi-Fi, moves the motors for the laptop or the dashboard, and runs the math model in shadow.
-// Libraries, board settings and tests: firmware/README.md. Values to change on the day: config.h.
-
 #include <WiFi.h>
 
 #include "config.h"

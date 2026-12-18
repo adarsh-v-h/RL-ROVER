@@ -1,7 +1,3 @@
-// Camera board of the rover: AI-Thinker ESP32-CAM with an OV3660 sensor.
-// One task takes and numbers every picture. Two web servers send copies of them.
-// Board settings and tests: firmware/README.md. Values to change on the day: config.h.
-
 #include "capture.h"
 #include "config.h"
 #include "pictures.h"
