@@ -288,8 +288,6 @@ def test_stop_of_the_link_stops_the_rover_quickly(protocol):
 
 
 class ScriptedRover:
-    """A WebSocket rover that does exactly what a test tells it."""
-
     def __init__(self, on_message):
         self.messages = []
         self.link = None
